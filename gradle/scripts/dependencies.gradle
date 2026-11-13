@@ -33,6 +33,7 @@ repositories {
             }
         }
         filter {
+            includeGroup 'CraftTweaker2'
             includeGroup 'vazkii.botania'
         }
     }
@@ -90,6 +91,7 @@ dependencies {
     }
 
     implementation 'mezz:jei:4.29.15'
+    implementation 'CraftTweaker2:CraftTweaker2-MC1120-Main:1.12-4.1.20.711'
 
     compileOnly 'vazkii.botania:Botania:r1.10-353'
     compileOnly 'com.azanor.baubles:Baubles:1.12-1.5.2'

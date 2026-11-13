@@ -50,7 +50,14 @@ import net.minecraftforge.fml.common.SidedProxy;
  *
  * @author InfinityRaider
  */
-@Mod(modid = Tags.MOD_ID, name = Tags.MOD_NAME, version = Reference.MOD_VERSION, guiFactory = Reference.GUI_FACTORY_CLASS, updateJSON = Reference.UPDATE_URL)
+@Mod(
+        modid = Tags.MOD_ID,
+        name = Tags.MOD_NAME,
+        version = Reference.MOD_VERSION,
+        dependencies = "required-after:crafttweaker",
+        guiFactory = Reference.GUI_FACTORY_CLASS,
+        updateJSON = Reference.UPDATE_URL
+)
 public class AgriCraft extends InfinityMod {
 
     @Mod.Instance(Tags.MOD_ID)
