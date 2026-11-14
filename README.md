@@ -53,7 +53,7 @@ From PowerShell in the project directory:
 
 The `build` task compiles the mod, runs tests, and produces the packaged artifacts under `build/libs`. To run only tests, use `.\gradlew.bat test`.
 
-Publishing to CurseForge and Modrinth is disabled by default for local fork development. Configure your own project IDs before enabling either publishing option in `gradle.properties`.
+Pushing a version tag matching `mod_version` (for example, `2.18.0` or `v2.18.0`) builds the project in GitHub Actions and attaches the runtime JAR to a GitHub Release. Maven, CurseForge, and Modrinth publishing are disabled and are not part of the release workflow yet.
 
 ### License and attribution
 
