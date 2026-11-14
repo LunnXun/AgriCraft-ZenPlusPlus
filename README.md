@@ -10,6 +10,11 @@ Refitbench is a suborganization of [CleanroomMC](https://cleanroommc.com) that c
 
 - Local build setup with Gradle daemon JVM selection and Java 8 compilation.
 - Fork maintainer attribution and license files included in packaged artifacts.
+- CraftTweaker ZenScript support for defining and modifying plants during startup.
+
+### ZenScript plant API
+
+The first scripting layer is documented in [docs/zenscript-plants.md](docs/zenscript-plants.md). Scripts use `Plants.create(id)` and `Plants.modify(id)`, and every builder must finish with `.register()`.
 
 ### Changes inherited from Refitbench
 

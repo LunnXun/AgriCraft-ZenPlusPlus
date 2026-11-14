@@ -13,6 +13,7 @@ import com.infinityraider.agricraft.network.json.MessageSyncMutationJson;
 import com.infinityraider.agricraft.network.json.MessageSyncPlantJson;
 import com.infinityraider.agricraft.network.json.MessageSyncSoilJson;
 import com.infinityraider.agricraft.proxy.IProxy;
+import com.infinityraider.agricraft.compat.crafttweaker.CraftTweakerLifecycle;
 import com.infinityraider.agricraft.reference.Reference;
 import com.infinityraider.infinitylib.InfinityMod;
 import com.infinityraider.infinitylib.config.IModConfiguration;
@@ -21,6 +22,7 @@ import com.infinityraider.infinitylib.network.INetworkWrapper;
 import infinityraider.infinitylib.Tags;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.SidedProxy;
+import net.minecraftforge.fml.common.event.FMLLoadCompleteEvent;
 
 /**
  * <p>
@@ -59,6 +61,17 @@ import net.minecraftforge.fml.common.SidedProxy;
         updateJSON = Reference.UPDATE_URL
 )
 public class AgriCraft extends InfinityMod {
+
+    public AgriCraft() {
+        super();
+        CraftTweakerLifecycle.register();
+    }
+
+    @Mod.EventHandler
+    public void loadComplete(FMLLoadCompleteEvent event) {
+        proxy().onLoadComplete(event);
+    }
+
 
     @Mod.Instance(Tags.MOD_ID)
     public static AgriCraft instance;

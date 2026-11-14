@@ -16,7 +16,7 @@ public class AgriTexture {
     private AgriRenderType render_type = AgriRenderType.HASH;
     private String seed_texture = "minecraft:items/seeds_wheat";
 
-    private final String[] plant_textures = new String[]{
+    private String[] plant_textures = new String[]{
         "minecraft:blocks/wheat_stage_0",
         "minecraft:blocks/wheat_stage_1",
         "minecraft:blocks/wheat_stage_2",
@@ -36,17 +36,7 @@ public class AgriTexture {
         this.render_type = render_type;
         this.seed_texture = seed_texture;
 
-        System.arraycopy(plant_textures, 0, this.plant_textures, 0, plant_textures.length < this.plant_textures.length ? plant_textures.length : this.plant_textures.length);
-
-        // Distribute the textures.
-        String last = "NO TEXTURE!";
-        for (int i = 0; i < this.plant_textures.length; i++) {
-            if (this.plant_textures[i] == null) {
-                this.plant_textures[i] = last;
-            } else {
-                last = this.plant_textures[i];
-            }
-        }
+        this.plant_textures = Arrays.copyOf(plant_textures, plant_textures.length);
 
     }
 
@@ -78,6 +68,10 @@ public class AgriTexture {
     }
 
     public boolean validate() {
+        if (render_type == null || plant_textures == null || plant_textures.length < 1 || plant_textures.length > 16) {
+            AgriCore.getCoreLogger().debug("Invalid AgriTexture! Expected a render type and 1 to 16 growth textures.");
+            return false;
+        }
         if (!AgriCore.getValidator().isValidTexture(seed_texture)) {
             AgriCore.getCoreLogger().debug("Invalid AgriTexture! Invalid Seed Texture: \"{0}\"!", seed_texture);
             return false;

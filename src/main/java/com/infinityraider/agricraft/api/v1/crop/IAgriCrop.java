@@ -40,7 +40,8 @@ public interface IAgriCrop extends IAgriSeedProvider, IAgriSeedAcceptor, IAgriFe
     World getCropWorld();
 
     /**
-     * @return The growth stage of the crop, between 0 and 7 (both inclusive).
+     * @return The growth stage, from zero up to the plant's stage count (exclusive),
+     * or zero when the crop has no seed.
      */
     int getGrowthStage();
 

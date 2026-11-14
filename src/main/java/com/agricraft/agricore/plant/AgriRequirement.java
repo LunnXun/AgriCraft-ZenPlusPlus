@@ -49,6 +49,10 @@ public class AgriRequirement {
                 .collect(Collectors.toList());
     }
 
+    public List<String> getSoilIds() {
+        return new ArrayList<>(soils);
+    }
+
     public List<AgriCondition> getConditions() {
         return new ArrayList<>(this.conditions);
     }

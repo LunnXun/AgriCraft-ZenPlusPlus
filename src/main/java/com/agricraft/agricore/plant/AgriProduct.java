@@ -41,6 +41,15 @@ public class AgriProduct extends AgriStack {
         this.required = required;
     }
 
+    public AgriProduct(AgriStack stack, int min, int max, double chance, boolean required) {
+        super(stack.getItem(), stack.getMeta(), stack.isIgnoreMeta(), stack.isUseOreDict(),
+                stack.getTags(), new java.util.ArrayList<>(stack.getIgnoreTags()));
+        this.min = min;
+        this.max = max;
+        this.chance = chance;
+        this.required = required;
+    }
+
     @Override
     public boolean validate() {
         if (!super.validate()) {

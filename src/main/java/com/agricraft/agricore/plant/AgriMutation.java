@@ -49,6 +49,10 @@ public class AgriMutation implements AgriSerializable {
         return this.parent1.equals(parent) || this.parent2.equals(parent);
     }
 
+    public String getChildId() {
+        return child;
+    }
+
     public double getChance() {
         return chance;
     }

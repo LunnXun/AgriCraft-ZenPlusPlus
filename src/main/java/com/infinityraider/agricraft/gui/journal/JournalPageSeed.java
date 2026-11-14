@@ -282,12 +282,16 @@ public class JournalPageSeed implements JournalPage {
     }
 
     private void addGrowthStageIcons(List<GuiComponent> components) {
-        for (int i = 0; i < 8; i++) {
-            int x = 30 + 24 * (i % 4);
-            int y = 129 + 24 * (i / 4);
-            // Hackity-Hack, don't talk back. This is pure magic.
-            final ResourceLocation loc = new ResourceLocation(plant.getPrimaryPlantTexture(i).toString().replace(":blocks/", ":textures/blocks/").concat(".png"));
-            components.add(BasicComponents.getIconComponent(loc, x, y, 16, 16));
+        int stages = plant.getGrowthStages();
+        int size = stages > 8 ? 8 : 16;
+        int rowSpacing = stages > 8 ? 12 : 24;
+        int inset = (16 - size) / 2;
+        for (int i = 0; i < stages; i++) {
+            int x = 30 + 24 * (i % 4) + inset;
+            int y = 129 + rowSpacing * (i / 4) + inset;
+            ResourceLocation texture = plant.getPrimaryPlantTexture(i);
+            ResourceLocation loc = new ResourceLocation(texture.getNamespace(), "textures/" + texture.getPath() + ".png");
+            components.add(BasicComponents.getIconComponent(loc, x, y, size, size));
         }
     }
 }

@@ -95,6 +95,14 @@ public class AgriPlant implements AgriSerializable {
         return id;
     }
 
+    public String getDefaultPlantName() {
+        return plant_name;
+    }
+
+    public String getDefaultSeedName() {
+        return seed_name;
+    }
+
     public String getPlantName() {
         return AgriCore.getTranslator().translateKeyOrDefault("agricraft.plant." + id.replace(':', '.') + ".name", plant_name);
     }

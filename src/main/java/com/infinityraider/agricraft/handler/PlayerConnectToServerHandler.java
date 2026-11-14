@@ -29,6 +29,10 @@ public class PlayerConnectToServerHandler {
     private void syncSoils(EntityPlayerMP player) {
         LOG.debug("Sending soils to player: " + player.getDisplayNameString());
         final int count = AgriCore.getSoils().getAll().size();
+        if (count == 0) {
+            new MessageSyncSoilJson(null, 0, 0).sendTo(player);
+            return;
+        }
         Iterator<AgriSoil> it = AgriCore.getSoils().getAll().iterator();
         for (int i = 0; it.hasNext(); i++) {
             AgriSoil soil = it.next();
@@ -41,6 +45,10 @@ public class PlayerConnectToServerHandler {
     private void syncPlants(EntityPlayerMP player) {
         LOG.debug("Sending plants to player: " + player.getDisplayNameString());
         final int count = AgriCore.getPlants().getAll().size();
+        if (count == 0) {
+            new MessageSyncPlantJson(null, 0, 0).sendTo(player);
+            return;
+        }
         Iterator<AgriPlant> it = AgriCore.getPlants().getAll().iterator();
         for (int i = 0; it.hasNext(); i++) {
             AgriPlant plant = it.next();
@@ -53,6 +61,10 @@ public class PlayerConnectToServerHandler {
     private void syncMutations(EntityPlayerMP player) {
         LOG.debug("Sending mutations to player: " + player.getDisplayNameString());
         final int count = AgriCore.getMutations().getAll().size();
+        if (count == 0) {
+            new MessageSyncMutationJson(null, 0, 0).sendTo(player);
+            return;
+        }
         final Iterator<AgriMutation> it = AgriCore.getMutations().getAll().iterator();
         for (int i = 0; it.hasNext(); i++) {
             AgriMutation mutation = it.next();

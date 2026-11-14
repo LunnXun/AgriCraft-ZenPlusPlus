@@ -1,0 +1,313 @@
+package com.infinityraider.agricraft.compat.crafttweaker;
+
+import com.agricraft.agricore.plant.*;
+import crafttweaker.CraftTweakerAPI;
+import crafttweaker.annotations.ZenRegister;
+import crafttweaker.api.item.IIngredient;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import net.minecraft.util.ResourceLocation;
+import stanhebben.zenscript.annotations.ZenClass;
+import stanhebben.zenscript.annotations.ZenMethod;
+
+@ZenRegister
+@ZenClass("mods.agricraft.PlantBuilder")
+public final class PlantBuilder {
+    private final PlantPatch patch;
+    private final List<Runnable> conversions = new ArrayList<>();
+    private final PlantScriptRegistry registry;
+    private boolean closed;
+    private boolean valid = true;
+
+    PlantBuilder(String id, boolean create) {
+        this(id, create, PlantScriptRegistry.INSTANCE);
+    }
+
+    PlantBuilder(String id, boolean create, PlantScriptRegistry registry) {
+        patch = new PlantPatch(id, create);
+        this.registry = registry;
+        if (id == null || !id.matches("(?:[a-z0-9_.-]+:)?[a-z0-9_./-]+") || id.contains("..")) {
+            invalid("Plant id must be a lowercase identifier without parent directory segments");
+        }
+    }
+
+    @ZenMethod public PlantBuilder name(String value) { if (text(value)) patch.plantName = value; return this; }
+    @ZenMethod public PlantBuilder seedName(String value) { if (text(value)) patch.seedName = value; return this; }
+    @ZenMethod public PlantBuilder description(String value) { if (text(value)) patch.description = value; return this; }
+
+    @ZenMethod
+    public PlantBuilder descriptionTranslation(String locale, String value) {
+        if (text(locale) && text(value)) patch.translations.put(locale, value);
+        return this;
+    }
+
+    @ZenMethod
+    public PlantBuilder clearDescriptionTranslations() {
+        if (open()) {
+            patch.clearTranslations = true;
+            patch.translations.clear();
+        }
+        return this;
+    }
+
+    @ZenMethod public PlantBuilder seed(IIngredient ingredient) { return addSeed(ingredient); }
+    @ZenMethod public PlantBuilder seed(PlantStack stack) { return addSeed(stack); }
+    @ZenMethod public PlantBuilder addSeed(IIngredient ingredient) { return addSeed(new PlantStack(ingredient)); }
+
+    @ZenMethod
+    public PlantBuilder addSeed(PlantStack stack) {
+        if (open()) conversions.add(() -> {
+            AgriStack value = stack.resolve();
+            patch.seedOperations.add(values -> values.add(value));
+        });
+        return this;
+    }
+
+    @ZenMethod
+    public PlantBuilder setSeeds(IIngredient... ingredients) {
+        clearSeeds();
+        if (ingredients == null) invalid("Seed array must not be null");
+        else for (IIngredient ingredient : ingredients) addSeed(ingredient);
+        return this;
+    }
+
+    @ZenMethod
+    public PlantBuilder setSeedStacks(PlantStack... stacks) {
+        clearSeeds();
+        if (stacks == null) invalid("Seed array must not be null");
+        else for (PlantStack stack : stacks) addSeed(stack);
+        return this;
+    }
+
+    @ZenMethod
+    public PlantBuilder clearSeeds() {
+        if (open()) conversions.add(() -> patch.seedOperations.add(List::clear));
+        return this;
+    }
+
+    @ZenMethod
+    public PlantBuilder product(IIngredient ingredient, int min, int max, double chance, boolean required) {
+        return addProduct(new PlantProduct(new PlantStack(ingredient), min, max, chance, required));
+    }
+
+    @ZenMethod public PlantBuilder product(PlantProduct product) { return addProduct(product); }
+
+    @ZenMethod
+    public PlantBuilder addProduct(IIngredient ingredient, int min, int max, double chance, boolean required) {
+        return product(ingredient, min, max, chance, required);
+    }
+
+    @ZenMethod
+    public PlantBuilder addProduct(PlantProduct product) {
+        if (open()) conversions.add(() -> {
+            AgriProduct value = product.resolve();
+            patch.productOperations.add(values -> values.add(value));
+        });
+        return this;
+    }
+
+    @ZenMethod
+    public PlantBuilder setProducts(PlantProduct... products) {
+        clearProducts();
+        if (products == null) invalid("Product array must not be null");
+        else for (PlantProduct product : products) addProduct(product);
+        return this;
+    }
+
+    @ZenMethod
+    public PlantBuilder clearProducts() {
+        if (open()) conversions.add(() -> patch.productOperations.add(List::clear));
+        return this;
+    }
+
+    @ZenMethod public PlantBuilder soil(String id) { return addSoil(id); }
+
+    @ZenMethod
+    public PlantBuilder addSoil(String id) {
+        if (text(id) && !id.trim().isEmpty()) {
+            patch.soilOperations.add(values -> values.add(id));
+            patch.explicitSoils.add(id);
+        }
+        else if (id != null && id.trim().isEmpty()) invalid("Soil id must not be empty");
+        return this;
+    }
+
+    @ZenMethod
+    public PlantBuilder setSoils(String... ids) {
+        if (!open()) return this;
+        if (ids == null || Arrays.asList(ids).contains(null)) {
+            invalid("Soil ids must not contain null");
+            return this;
+        }
+        final List<String> values = new ArrayList<>(Arrays.asList(ids));
+        if (values.stream().anyMatch(String::isEmpty)) invalid("Soil id must not be empty");
+        patch.explicitSoils.clear();
+        patch.explicitSoils.addAll(values);
+        patch.soilOperations.add(current -> {
+            current.clear();
+            current.addAll(values);
+        });
+        return this;
+    }
+
+    @ZenMethod
+    public PlantBuilder clearSoils() {
+        if (open()) {
+            patch.soilOperations.add(List::clear);
+            patch.explicitSoils.clear();
+        }
+        return this;
+    }
+
+    @ZenMethod
+    public PlantBuilder condition(IIngredient ingredient, int amount,
+                                 int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
+        return addCondition(Plants.condition(ingredient, amount, minX, minY, minZ, maxX, maxY, maxZ));
+    }
+
+    @ZenMethod public PlantBuilder condition(PlantCondition condition) { return addCondition(condition); }
+
+    @ZenMethod
+    public PlantBuilder addCondition(IIngredient ingredient, int amount,
+                                    int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
+        return condition(ingredient, amount, minX, minY, minZ, maxX, maxY, maxZ);
+    }
+
+    @ZenMethod
+    public PlantBuilder addCondition(PlantCondition condition) {
+        if (open()) conversions.add(() -> {
+            AgriCondition value = condition.resolve();
+            patch.conditionOperations.add(values -> values.add(value));
+        });
+        return this;
+    }
+
+    @ZenMethod
+    public PlantBuilder setConditions(PlantCondition... conditions) {
+        clearConditions();
+        if (conditions == null) invalid("Condition array must not be null");
+        else for (PlantCondition condition : conditions) addCondition(condition);
+        return this;
+    }
+
+    @ZenMethod
+    public PlantBuilder clearConditions() {
+        if (open()) conversions.add(() -> patch.conditionOperations.add(List::clear));
+        return this;
+    }
+
+    @ZenMethod public PlantBuilder minLight(int value) { if (open()) patch.minLight = value; return this; }
+    @ZenMethod public PlantBuilder maxLight(int value) { if (open()) patch.maxLight = value; return this; }
+    @ZenMethod public PlantBuilder growthChance(double value) { if (validChance(value)) patch.growthChance = value; return this; }
+    @ZenMethod public PlantBuilder growthBonus(double value) { if (validChance(value)) patch.growthBonus = value; return this; }
+    @ZenMethod public PlantBuilder bonemeal(boolean value) { if (open()) patch.bonemeal = value; return this; }
+    @ZenMethod public PlantBuilder tier(int value) { if (open()) patch.tier = value; return this; }
+    @ZenMethod public PlantBuilder weedable(boolean value) { if (open()) patch.weedable = value; return this; }
+    @ZenMethod public PlantBuilder aggressive(boolean value) { if (open()) patch.aggressive = value; return this; }
+    @ZenMethod public PlantBuilder spreadChance(double value) { if (validChance(value)) patch.spreadChance = value; return this; }
+    @ZenMethod public PlantBuilder spawnChance(double value) { if (validChance(value)) patch.spawnChance = value; return this; }
+    @ZenMethod public PlantBuilder grassDropChance(double value) { if (validChance(value)) patch.grassDropChance = value; return this; }
+    @ZenMethod public PlantBuilder seedDropChance(double value) { if (validChance(value)) patch.seedDropChance = value; return this; }
+    @ZenMethod public PlantBuilder seedDropBonus(double value) { if (validChance(value)) patch.seedDropBonus = value; return this; }
+    @ZenMethod public PlantBuilder enabled(boolean value) { if (open()) patch.enabled = value; return this; }
+
+    @ZenMethod
+    public PlantBuilder renderType(String value) {
+        if (text(value)) {
+            try {
+                patch.renderType = AgriRenderType.valueOf(value.trim().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException e) {
+                invalid("Unknown render type: " + value);
+            }
+        }
+        return this;
+    }
+
+    @ZenMethod
+    public PlantBuilder texture(String seedTexture, String... plantTextures) {
+        seedTexture(seedTexture);
+        return plantTextures(plantTextures);
+    }
+
+    @ZenMethod
+    public PlantBuilder seedTexture(String value) {
+        if (open() && validTexture(value)) patch.seedTexture = value;
+        return this;
+    }
+
+    @ZenMethod
+    public PlantBuilder plantTextures(String... textures) {
+        if (!open()) return this;
+        if (textures == null || textures.length < 1 || textures.length > 16) {
+            invalid("Expected 1 to 16 plant textures");
+            return this;
+        }
+        for (String texture : textures) if (!validTexture(texture)) return this;
+        patch.plantTextures = Arrays.copyOf(textures, textures.length);
+        return this;
+    }
+
+    @ZenMethod
+    public void register() {
+        if (!open()) return;
+        closed = true;
+        for (Runnable conversion : conversions) {
+            try {
+                conversion.run();
+            } catch (RuntimeException e) {
+                invalid(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+            }
+        }
+        patch.origin = CraftTweakerAPI.getScriptFileAndLine();
+        if (valid) registry.submit(patch);
+        else PlantScriptRegistry.log("Skipping invalid plant definition: " + patch.id);
+    }
+
+    private boolean open() {
+        if (closed) {
+            PlantScriptRegistry.log("Plant builder already registered: " + patch.id);
+            return false;
+        }
+        return true;
+    }
+
+    private void invalid(String message) {
+        valid = false;
+        PlantScriptRegistry.log(patch.id + ": " + message);
+    }
+
+    private boolean text(String value) {
+        if (!open()) return false;
+        if (value == null) {
+            invalid("Text value must not be null");
+            return false;
+        }
+        return true;
+    }
+
+    private boolean validChance(double value) {
+        if (!open()) return false;
+        if (!Double.isFinite(value) || value < 0.0 || value > 1.0) {
+            invalid("Probability must be between 0 and 1");
+            return false;
+        }
+        return true;
+    }
+
+    private boolean validTexture(String value) {
+        try {
+            if (value == null || !value.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")
+                    || value.endsWith(".png") || value.contains("..")
+                    || !new ResourceLocation(value).toString().equals(value)) {
+                invalid("Expected a texture resource id without .png: " + value);
+                return false;
+            }
+            return true;
+        } catch (RuntimeException e) {
+            invalid("Invalid texture resource id: " + value);
+            return false;
+        }
+    }
+}

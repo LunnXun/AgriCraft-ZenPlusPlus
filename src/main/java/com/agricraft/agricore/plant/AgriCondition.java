@@ -48,6 +48,10 @@ public class AgriCondition extends AgriStack {
 		this.max_z = max_z;
 	}
 
+	public int getAmount() {
+		return amount;
+	}
+
 	public int getMinX() {
 		return min_x;
 	}

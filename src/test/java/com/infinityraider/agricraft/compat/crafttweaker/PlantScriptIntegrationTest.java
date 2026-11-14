@@ -1,0 +1,177 @@
+package com.infinityraider.agricraft.compat.crafttweaker;
+
+import com.agricraft.agricore.core.AgriCore;
+import com.agricraft.agricore.defaults.*;
+import com.agricraft.agricore.plant.*;
+import com.infinityraider.agricraft.api.v1.AgriApi;
+import com.infinityraider.agricraft.api.v1.mutation.IAgriMutation;
+import com.infinityraider.agricraft.core.CoreHandler;
+import com.infinityraider.agricraft.core.JsonHelper;
+import com.infinityraider.agricraft.core.JsonPlant;
+import com.infinityraider.agricraft.core.ModConverter;
+import com.infinityraider.agricraft.core.ModValidator;
+import com.infinityraider.agricraft.network.json.JsonSerializer;
+import crafttweaker.api.item.IItemStack;
+import crafttweaker.api.oredict.IOreDictEntry;
+import crafttweaker.runtime.ScriptLoader;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Bootstrap;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.IBlockAccess;
+import net.minecraftforge.oredict.OreDictionary;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class PlantScriptIntegrationTest {
+    private PlantScriptRegistry registry;
+    private ScriptLoader loader;
+
+    @BeforeEach
+    void setUp() {
+        Bootstrap.register();
+        AgriCore.init(new AgriDefaultLog(), new AgriDefaultTranslator(), new ModValidator(),
+                new ModConverter(), new AgriDefaultConfig());
+        AgriCore.getSoils().addSoil(new AgriSoil("farmland_soil", "Farmland",
+                new ArrayList<>(Collections.singletonList(new AgriStack("minecraft:farmland")))));
+        registry = new PlantScriptRegistry();
+        loader = new ScriptLoader("plant_integration_test");
+        registry.begin(loader, false);
+    }
+
+    @AfterEach
+    void tearDown() {
+        AgriApi.getPlantRegistry().all().stream().filter(plant -> plant.getId().startsWith("zen_test:"))
+                .forEach(AgriApi.getPlantRegistry()::remove);
+        AgriCore.init(new AgriDefaultLog(), new AgriDefaultTranslator(), new AgriDefaultValidator(),
+                new AgriDefaultConverter(), new AgriDefaultConfig());
+    }
+
+    @Test
+    void oneEightAndSixteenStagesReachTheApiRegistryWithTheirActualTextures() {
+        for (int stages : new int[]{1, 8, 16}) {
+            String[] textures = new String[stages];
+            for (int stage = 0; stage < stages; stage++) textures[stage] = "example:blocks/plant/" + stage;
+            create("stages_" + stages).texture("example:items/seed", textures).register();
+        }
+        apply();
+        CoreHandler.initPlants();
+        for (int stages : new int[]{1, 8, 16}) {
+            com.infinityraider.agricraft.api.v1.plant.IAgriPlant plant =
+                    AgriApi.getPlantRegistry().get("zen_test:stages_" + stages).get();
+            assertEquals(stages, plant.getGrowthStages());
+            for (int stage = 0; stage < stages; stage++) {
+                assertEquals(new ResourceLocation("example:blocks/plant/" + stage), plant.getPrimaryPlantTexture(stage));
+            }
+        }
+    }
+
+    @Test
+    void seedAndProductNbtSurviveScriptConversionAndJsonSynchronization() {
+        ItemStack seed = new ItemStack(Items.WHEAT_SEEDS);
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setInteger("quality", 42);
+        seed.setTagCompound(tag);
+        create("tagged").setSeeds(item(seed)).product(item(seed), 2, 2, 1, true).register();
+        apply();
+
+        JsonSerializer<AgriPlant> serializer = new JsonSerializer<>();
+        ByteBuf buffer = Unpooled.buffer();
+        AgriPlant synchronizedPlant;
+        try {
+            serializer.getWriter(AgriPlant.class).writeData(buffer, AgriCore.getPlants().getPlant("zen_test:tagged"));
+            synchronizedPlant = serializer.getReader(AgriPlant.class).readData(buffer);
+        } finally {
+            buffer.release();
+        }
+        JsonPlant plant = new JsonPlant(synchronizedPlant);
+        assertEquals(42, plant.getSeed().getTagCompound().getInteger("quality"));
+        assertEquals("zen_test:tagged", plant.getSeed().getTagCompound().getString("agri_seed"));
+        List<ItemStack> products = new ArrayList<>();
+        plant.getPossibleProducts(products::add);
+        assertEquals(1, products.size());
+        assertEquals(42, products.get(0).getTagCompound().getInteger("quality"));
+        assertEquals(42, seed.getTagCompound().getInteger("quality"));
+    }
+
+    @Test
+    void exactOreConditionChecksTheFullRequestedBlockCount() {
+        OreDictionary.registerOre("agricraftZenConditionIron", new ItemStack(Blocks.IRON_BLOCK));
+        OreDictionary.registerOre("agricraftZenConditionShared", new ItemStack(Blocks.IRON_BLOCK));
+        OreDictionary.registerOre("agricraftZenConditionShared", new ItemStack(Blocks.GOLD_BLOCK));
+        IOreDictEntry ore = (IOreDictEntry) Proxy.newProxyInstance(IOreDictEntry.class.getClassLoader(),
+                new Class<?>[]{IOreDictEntry.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("getName")) return "agricraftZenConditionIron";
+                    if (method.getReturnType() == boolean.class) return false;
+                    return null;
+                });
+        create("condition").condition(ore, 2, 0, -2, 0, 1, -2, 0).register();
+        apply();
+        JsonPlant plant = new JsonPlant(AgriCore.getPlants().getPlant("zen_test:condition"));
+        BlockPos crop = new BlockPos(10, 64, 10);
+        assertFalse(plant.getGrowthRequirement().hasValidConditions(
+                world(Blocks.IRON_BLOCK.getDefaultState(), Blocks.GOLD_BLOCK.getDefaultState()), crop));
+        assertTrue(plant.getGrowthRequirement().hasValidConditions(
+                world(Blocks.IRON_BLOCK.getDefaultState(), Blocks.IRON_BLOCK.getDefaultState()), crop));
+    }
+
+    @Test
+    void jsonMutationCanReferenceScriptPlantsInTheApiRegistry() {
+        for (String id : Arrays.asList("parent_a", "parent_b", "child")) create(id).register();
+        apply();
+        CoreHandler.initPlants();
+        AgriMutation mutation = new AgriMutation(0.5, "zen_test:child", "zen_test:parent_a",
+                "zen_test:parent_b", "test_mutation.json", true);
+        assertTrue(mutation.validate());
+        IAgriMutation wrapped = JsonHelper.wrap(mutation).get();
+        assertEquals("zen_test:child", wrapped.getChild().getId());
+        assertEquals(2, wrapped.getParents().size());
+        assertTrue(wrapped.hasParent(AgriApi.getPlantRegistry().get("zen_test:parent_a").get()));
+    }
+
+    private PlantBuilder create(String id) {
+        return new PlantBuilder("zen_test:" + id, true, registry)
+                .seed(item(new ItemStack(Items.WHEAT_SEEDS))).soil("farmland_soil");
+    }
+
+    private void apply() {
+        registry.finish(loader, true);
+        registry.apply(AgriCore.getPlants());
+    }
+
+    private static IItemStack item(ItemStack stack) {
+        return (IItemStack) Proxy.newProxyInstance(IItemStack.class.getClassLoader(),
+                new Class<?>[]{IItemStack.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("getInternal")) return stack;
+                    if (method.getReturnType() == boolean.class) return false;
+                    return null;
+                });
+    }
+
+    private static IBlockAccess world(IBlockState first, IBlockState second) {
+        return (IBlockAccess) Proxy.newProxyInstance(IBlockAccess.class.getClassLoader(),
+                new Class<?>[]{IBlockAccess.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("getBlockState")) {
+                        BlockPos pos = (BlockPos) args[0];
+                        if (pos.equals(new BlockPos(10, 62, 10))) return first;
+                        if (pos.equals(new BlockPos(11, 62, 10))) return second;
+                        return Blocks.AIR.getDefaultState();
+                    }
+                    throw new AssertionError("Unexpected world access: " + method.getName());
+                });
+    }
+}

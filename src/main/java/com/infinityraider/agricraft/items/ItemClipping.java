@@ -7,7 +7,6 @@ import com.infinityraider.agricraft.api.v1.crop.IAgriCrop;
 import com.infinityraider.agricraft.api.v1.seed.AgriSeed;
 import com.infinityraider.agricraft.init.AgriItems;
 import com.infinityraider.agricraft.reference.AgriNBT;
-import com.infinityraider.agricraft.reference.Constants;
 import com.infinityraider.agricraft.utility.StackHelper;
 import com.infinityraider.infinitylib.item.IAutoRenderedItem;
 import com.infinityraider.infinitylib.item.ItemBase;
@@ -125,7 +124,8 @@ public class ItemClipping extends ItemBase implements IAutoRenderedItem {
     public List<ItemModelTexture> getOverlayTextures(ItemStack stack) {
         ResourceLocation tex = AgriApi.getSeedRegistry()
                 .valueOf(stack)
-                .map(s -> s.getPlant().getPrimaryPlantTexture(Constants.MATURE))
+                .map(AgriSeed::getPlant)
+                .map(plant -> plant.getPrimaryPlantTexture(plant.getGrowthStages() - 1))
                 .orElse(DEFAULT_PLANT_ICON);
         return TypeHelper.asList(
                 new ItemModelTexture(tex, 4, 4, 12, 12, 0, 0, 16, 16)

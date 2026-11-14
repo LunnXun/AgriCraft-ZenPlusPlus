@@ -1,17 +1,25 @@
 package com.infinityraider.agricraft.proxy;
 
 import com.infinityraider.agricraft.handler.ItemToolTipHandler;
+import com.infinityraider.agricraft.handler.TextureStitchHandler;
 import com.infinityraider.agricraft.utility.ModelErrorSuppressor;
 import com.infinityraider.infinitylib.proxy.base.IClientProxyBase;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.I18n;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
+import net.minecraftforge.fml.common.event.FMLLoadCompleteEvent;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 
 @SideOnly(Side.CLIENT)
 @SuppressWarnings("unused")
 public class ClientProxy implements IClientProxyBase, IProxy {
+
+    @Override
+    public void onLoadComplete(FMLLoadCompleteEvent event) {
+        TextureStitchHandler.finishStartup();
+    }
+
 
     @Override
     public void preInitStart(FMLPreInitializationEvent event) {

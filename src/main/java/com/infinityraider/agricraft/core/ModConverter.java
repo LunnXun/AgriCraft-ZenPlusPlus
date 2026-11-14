@@ -19,7 +19,9 @@ public class ModConverter implements AgriConverter {
         return Optional.ofNullable(token)
                 .filter(type -> TypeHelper.isType(FuzzyStack.class, type))
                 .flatMap(type -> OreDictUtil.makeItemStack(element, meta, amount, tags))
-                .map(stack -> (T) new FuzzyStack(stack, ignoreMeta, useOreDict, ignoreTags));
+                .map(stack -> (T) new FuzzyStack(stack, ignoreMeta, useOreDict, ignoreTags,
+                        element != null && element.startsWith(OreDictUtil.PREFIX_OREDICT + ":")
+                                ? element.substring((OreDictUtil.PREFIX_OREDICT + ":").length()) : null));
     }
     
 }

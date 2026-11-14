@@ -95,8 +95,8 @@ public class JsonPlant implements IAgriPlant {
         ItemStack stack = this.getSeedItems().stream()
                 .map(s -> s.toStack())
                 .findFirst()
-                .orElse(new ItemStack(AgriItems.getInstance().AGRI_SEED));
-        NBTTagCompound tag = new NBTTagCompound();
+                .orElseGet(() -> new ItemStack(AgriItems.getInstance().AGRI_SEED));
+        NBTTagCompound tag = stack.hasTagCompound() ? stack.getTagCompound().copy() : new NBTTagCompound();
         tag.setString(AgriNBT.SEED, this.getId());
         new PlantStats().writeToNBT(tag);
         stack.setTagCompound(tag);

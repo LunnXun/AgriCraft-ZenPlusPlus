@@ -1,8 +1,6 @@
 package com.infinityraider.agricraft.compat.computer.methods;
 
 import com.infinityraider.agricraft.tiles.TileEntityCrop;
-import net.minecraft.block.Block;
-import net.minecraft.block.state.IBlockState;
 
 public class MethodGetGrowthStage extends MethodBaseCrop {
 
@@ -12,10 +10,11 @@ public class MethodGetGrowthStage extends MethodBaseCrop {
 
     @Override
     protected Object[] onMethodCalled(TileEntityCrop crop) {
-        IBlockState state = crop.getWorld().getBlockState(crop.getPos());
-        Block block = state.getBlock();
-        int meta = block.getMetaFromState(state);
-        double growthStage = (100.00 * meta) / 7;
+        if (!crop.hasSeed()) {
+            return new Object[]{0.0};
+        }
+        int lastStage = crop.getSeed().getPlant().getGrowthStages() - 1;
+        double growthStage = lastStage <= 0 ? 100.0 : 100.0 * crop.getGrowthStage() / lastStage;
         return new Object[]{growthStage};
     }
 }

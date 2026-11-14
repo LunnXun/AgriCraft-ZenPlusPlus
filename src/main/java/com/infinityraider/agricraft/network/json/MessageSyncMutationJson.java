@@ -5,6 +5,8 @@ import com.agricraft.agricore.json.AgriSaver;
 import com.agricraft.agricore.plant.AgriMutation;
 import com.google.common.collect.ImmutableList;
 import com.infinityraider.agricraft.api.v1.AgriApi;
+import com.infinityraider.agricraft.api.v1.misc.IAgriRegistry;
+import com.infinityraider.agricraft.api.v1.mutation.IAgriMutation;
 import com.infinityraider.agricraft.core.CoreHandler;
 import com.infinityraider.agricraft.core.JsonHelper;
 import com.infinityraider.infinitylib.network.MessageBase;
@@ -48,23 +50,54 @@ public class MessageSyncMutationJson extends MessageBase<IMessage> {
     @Override
     protected void processMessage(MessageContext ctx) {
 
+        if (this.count <= 0) {
+            removePreviousRawMutations();
+            AgriCore.getMutations().clearElements();
+            saveCache();
+            return;
+        }
+
         if (this.index == 0) {
+            removePreviousRawMutations();
             AgriCore.getMutations().clearElements();
         }
 
-        // Add the soil
+        if (this.plant == null) {
+            AgriCore.getLogger("agricraft-net").warn("Received an empty mutation synchronization entry.");
+            return;
+        }
+
         AgriCore.getMutations().addMutation(plant);
         AgriCore.getLogger("agricraft-net").debug("Recieved Mutation ({0} of {1}).", index + 1, count);
 
         if (this.index == this.count - 1) {
-            final Path worldDir = CoreHandler.getJsonDir().resolve(this.getServerId());
-            AgriSaver.saveElements(worldDir, AgriCore.getMutations().getAll());
-            AgriCore.getMutations().getAll().stream()
-                    .map(JsonHelper::wrap)
-                    .filter(Optional::isPresent)
-                    .map(Optional::get)
-                    .forEach(AgriApi.getMutationRegistry()::add);
+            saveCache();
         }
+    }
+
+    private void saveCache() {
+        final Path worldDir = CoreHandler.getJsonDir().resolve(this.getServerId());
+        AgriSaver.saveElements(worldDir, AgriCore.getMutations().getAll());
+        AgriCore.getMutations().getAll().stream()
+                .filter(AgriMutation::isEnabled)
+                .map(JsonHelper::wrap)
+                .filter(Optional::isPresent)
+                .map(Optional::get)
+                .forEach(mutation -> {
+                    IAgriRegistry<IAgriMutation> registry = AgriApi.getMutationRegistry();
+                    registry.get(mutation.getId()).ifPresent(registry::remove);
+                    registry.add(mutation);
+                });
+    }
+
+    private void removePreviousRawMutations() {
+        IAgriRegistry<IAgriMutation> registry = AgriApi.getMutationRegistry();
+        AgriCore.getMutations().getAll().stream()
+                .map(mutation -> mutation.getChildId().replace("_plant", "_mutation"))
+                .map(registry::get)
+                .filter(Optional::isPresent)
+                .map(Optional::get)
+                .forEach(registry::remove);
     }
 
     @Override
@@ -75,6 +108,9 @@ public class MessageSyncMutationJson extends MessageBase<IMessage> {
     @SideOnly(Side.CLIENT)
     public final String getServerId() {
         final ServerData data = Minecraft.getMinecraft().getCurrentServerData();
+        if (data == null) {
+            return Minecraft.getMinecraft().isIntegratedServerRunning() ? "integrated" : "unknown";
+        }
         return "server_" + data.serverIP.replaceAll("\\.", "-").replaceAll(":", "_");
     }
 

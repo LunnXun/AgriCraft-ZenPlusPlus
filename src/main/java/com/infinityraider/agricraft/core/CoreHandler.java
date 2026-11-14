@@ -12,6 +12,7 @@ import com.infinityraider.agricraft.api.v1.AgriApi;
 import com.infinityraider.agricraft.api.v1.mutation.IAgriMutation;
 import com.infinityraider.agricraft.api.v1.plant.IAgriPlant;
 import com.infinityraider.agricraft.api.v1.soil.IAgriSoil;
+import com.infinityraider.agricraft.compat.crafttweaker.PlantScriptRegistry;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -77,6 +78,7 @@ public final class CoreHandler {
 
         // Load JSON Stuff
         initSoils();
+        PlantScriptRegistry.applyToRawPlants();
         initPlants();
         initMutations();
     }

@@ -28,6 +28,24 @@ public class AgriString {
         this.normal = value;
     }
 
+    public AgriString(AgriString source) {
+        this.translations = new HashMap<>(source.translations);
+        this.normal = source.normal;
+    }
+
+    public String getDefaultText() {
+        return normal;
+    }
+
+    public AgriString(String value, Map<String, String> translations) {
+        this.normal = value;
+        this.translations = new HashMap<>(translations);
+    }
+
+    public Map<String, String> getTranslations() {
+        return new HashMap<>(translations);
+    }
+
     @Override
     public String toString() {
         return this.translations.getOrDefault(AgriCore.getTranslator().getLocale(), normal);

@@ -50,7 +50,7 @@ public class TestPlant {
 		AgriRequirement requirement = new AgriRequirement(Arrays.asList("dirt"), Arrays.asList(condition), 0, 10);
 
 		// Setup Icon
-		AgriTexture texture = new AgriTexture(AgriRenderType.CROSS, "seed_wheat", new String[0]);
+		AgriTexture texture = new AgriTexture(AgriRenderType.CROSS, "seed_wheat", new String[]{"minecraft:blocks/wheat_stage_0"});
 
 		// Setup Description
 		AgriString description = new AgriString("Wheat, the gluten that founded human society.");

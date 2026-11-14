@@ -14,12 +14,17 @@ import com.infinityraider.infinitylib.utility.ReflectionHelper;
 import infinityraider.infinitylib.Tags;
 import net.minecraft.command.ICommand;
 import net.minecraftforge.fml.common.event.FMLInitializationEvent;
+import net.minecraftforge.fml.common.event.FMLLoadCompleteEvent;
 import net.minecraftforge.fml.common.event.FMLPostInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
 import net.minecraftforge.fml.common.network.NetworkRegistry;
 
 public interface IProxy extends IProxyBase {
+
+    default void onLoadComplete(FMLLoadCompleteEvent event) {
+    }
+
 
     @Override
     default void preInitStart(FMLPreInitializationEvent event) {

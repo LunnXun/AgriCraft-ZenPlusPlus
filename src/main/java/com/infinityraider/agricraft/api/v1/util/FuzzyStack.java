@@ -28,18 +28,25 @@ public class FuzzyStack {
     private final boolean ignoreMeta;
     private final boolean useOreDict;
 
+    private final String oreName;
+
     @Nonnull
     private final List<String> ignoreTags;
 
     public FuzzyStack(@Nonnull ItemStack stack) {
-        this(stack, false, false);
+        this(stack, false, false, Collections.emptyList(), null);
     }
 
     public FuzzyStack(@Nonnull ItemStack stack, boolean ignoreMeta, boolean useOreDict, @Nonnull String... ignoreTags) {
-        this(stack, ignoreMeta, useOreDict, Arrays.asList(ignoreTags));
+        this(stack, ignoreMeta, useOreDict, Arrays.asList(ignoreTags), null);
     }
 
     public FuzzyStack(@Nonnull ItemStack stack, boolean ignoreMeta, boolean useOreDict, @Nullable List<String> ignoreTags) {
+        this(stack, ignoreMeta, useOreDict, ignoreTags, null);
+    }
+
+    public FuzzyStack(@Nonnull ItemStack stack, boolean ignoreMeta, boolean useOreDict,
+                      @Nullable List<String> ignoreTags, @Nullable String oreName) {
         // Perform Parameter Validation
         Objects.requireNonNull(stack, "The Itemstack must not be null for FuzzyStacks!");
         Objects.requireNonNull(stack.getItem(), "The Item must not be null for FuzzyStacks!");
@@ -50,6 +57,7 @@ public class FuzzyStack {
         this.ignoreTags = Optional.ofNullable(ignoreTags).orElseGet(Collections::emptyList);
         this.ignoreMeta = ignoreMeta;
         this.useOreDict = useOreDict;
+        this.oreName = oreName;
 
         // Strip Ignored Tags From Itemstack
         this.stack.setTagCompound(stripTags(this.stack.getTagCompound()));
@@ -143,6 +151,25 @@ public class FuzzyStack {
         } else if (obj instanceof FuzzyStack) {
             FuzzyStack other = (FuzzyStack) obj;
 
+            if (this.oreName != null || other.oreName != null) {
+                if (this.oreName != null && other.oreName != null && !this.oreName.equals(other.oreName)) {
+                    return false;
+                }
+                final String requested = this.oreName != null ? this.oreName : other.oreName;
+                if (!OreDictionary.doesOreNameExist(requested)) return false;
+                final int requestedId = OreDictionary.getOreID(requested);
+                if (requestedId < 0) {
+                    return false;
+                }
+                final int[] ids1 = this.toStack().isEmpty() ? new int[0] : OreDictionary.getOreIDs(this.toStack());
+                final int[] ids2 = other.toStack().isEmpty() ? new int[0] : OreDictionary.getOreIDs(other.toStack());
+                boolean first = false;
+                boolean second = false;
+                for (int id : ids1) first |= id == requestedId;
+                for (int id : ids2) second |= id == requestedId;
+                return first && second && this.isMetaEqual(other) && this.isTagsEqual(other);
+            }
+
             if (this.isItemEqual(other) && this.isMetaEqual(other) && this.isTagsEqual(other)) {
                 return true;
             }
@@ -174,6 +201,7 @@ public class FuzzyStack {
         hash = 97 * hash + Objects.hashCode(this.tags);
         hash = 97 * hash + (this.ignoreMeta ? 1 : 0);
         hash = 97 * hash + (this.useOreDict ? 1 : 0);
+        hash = 97 * hash + Objects.hashCode(this.oreName);
         hash = 97 * hash + Objects.hashCode(this.ignoreTags);
         return hash;
     }

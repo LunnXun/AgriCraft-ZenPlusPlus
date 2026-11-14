@@ -67,7 +67,7 @@ public final class OreDictUtil {
         }
 
         // Check that the oredictionary contains the given object.
-        if (!OreDictionary.doesOreNameExist(suffix)) {
+        if (!OreDictionary.doesOreNameExist(suffix) || OreDictionary.getOres(suffix, false).isEmpty()) {
             AgriCore.getLogger(Tags.MOD_ID).error("Unable to resolve Ore Dictionary Entry: \"{0}:{1}\".", prefix, suffix);
             return false;
         } else {
