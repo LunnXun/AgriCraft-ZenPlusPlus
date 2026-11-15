@@ -27,7 +27,7 @@ public final class JsonHelper {
         final double chance = mutation.getChance();
 
         // Step III. Determine ID.
-        final String mutationId = mutation.getChild().getId().replace("_plant", "_mutation");
+        final String mutationId = mutation.getId();
 
         // Step IV. Determine Child.
         final Optional<IAgriPlant> child = AgriApi.getPlantRegistry().get(mutation.getChild().getId());
@@ -42,7 +42,7 @@ public final class JsonHelper {
         final Optional<IAgriPlant> parentTwo = AgriApi.getPlantRegistry().get(mutation.getParent2().getId());
 
         // Step VII. Abort If Missing Parent.
-        if ((!parentOne.isPresent()) && (!parentTwo.isPresent())) {
+        if ((!parentOne.isPresent()) || (!parentTwo.isPresent())) {
             return Optional.empty();
         }
 

@@ -5,71 +5,57 @@ import com.agricraft.agricore.plant.AgriCondition;
 import com.agricraft.agricore.plant.AgriPlant;
 import com.agricraft.agricore.plant.AgriProduct;
 import com.agricraft.agricore.registry.AgriPlants;
-import crafttweaker.CraftTweakerAPI;
 import crafttweaker.runtime.ScriptLoader;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 public final class PlantScriptRegistry {
-    public static final PlantScriptRegistry INSTANCE = new PlantScriptRegistry();
+    public static final PlantScriptRegistry INSTANCE = new PlantScriptRegistry(ScriptTransactionCoordinator.GLOBAL);
 
-    private final Deque<Transaction> transactions = new ArrayDeque<>();
-    private final List<PlantPatch> committed = new ArrayList<>();
-    private boolean accepting = true;
+    private final ScriptTransactionCoordinator coordinator;
 
     PlantScriptRegistry() {
+        this(new ScriptTransactionCoordinator());
+    }
+
+    PlantScriptRegistry(ScriptTransactionCoordinator coordinator) {
+        this.coordinator = coordinator;
     }
 
     void begin(ScriptLoader loader, boolean syntax) {
-        transactions.push(new Transaction(loader, syntax));
+        coordinator.begin(loader, syntax);
     }
 
     void error() {
-        if (!transactions.isEmpty()) transactions.peek().errors = true;
+        coordinator.error();
     }
 
     void finish(ScriptLoader loader, boolean successful) {
-        Transaction transaction = remove(loader);
-        if (transaction != null && accepting && successful && !transaction.syntax && !transaction.errors) {
-            committed.addAll(transaction.operations);
-        } else if (transaction != null && !transaction.syntax && !transaction.operations.isEmpty()) {
-            log("Discarded plant definitions from failed loader " + loader.getMainName());
-        }
+        coordinator.finish(loader, successful);
     }
 
     void abort(ScriptLoader loader) {
-        remove(loader);
+        coordinator.abort(loader);
     }
 
     boolean submit(PlantPatch patch) {
-        if (!accepting) {
-            log("Ignoring plant definition after startup registration: " + patch.id);
-            return false;
-        }
-        if (transactions.isEmpty()) {
-            log("Ignoring plant definition outside a CraftTweaker loader: " + patch.id);
-            return false;
-        }
-        Transaction transaction = transactions.peek();
-        if (transaction.syntax) return false;
-        transaction.operations.add(patch);
-        return true;
+        return coordinator.submit(patch, patch.id);
     }
 
     public static void applyToRawPlants() {
-        INSTANCE.apply(AgriCore.getPlants());
+        INSTANCE.apply(AgriCore.getPlants(), true);
     }
 
     void apply(AgriPlants registry) {
-        if (!accepting) return;
-        accepting = false;
-        transactions.clear();
+        apply(registry, true);
+    }
+
+    void apply(AgriPlants registry, boolean close) {
+        if (!coordinator.isAccepting()) return;
         Map<String, AgriPlant> plants = new LinkedHashMap<>();
         for (AgriPlant plant : registry.getAll()) plants.put(plant.getId(), plant);
+        List<PlantPatch> committed = coordinator.take(PlantPatch.class);
         int accepted = 0;
         for (PlantPatch patch : committed) {
             AgriPlant existing = plants.get(patch.id);
@@ -91,7 +77,7 @@ public final class PlantScriptRegistry {
         plants.values().forEach(registry::replacePlant);
         AgriCore.getLogger("agricraft-zenscript").info("Applied {0} of {1} plant script operations.",
                 accepted, committed.size());
-        committed.clear();
+        if (close) coordinator.close();
     }
 
     private void validate(AgriPlant plant, PlantPatch patch) {
@@ -133,35 +119,10 @@ public final class PlantScriptRegistry {
         if (!plant.validate()) throw new IllegalArgumentException("Plant validation failed");
     }
 
-    static void log(String message) {
-        AgriCore.getLogger("agricraft-zenscript").warn(message);
-        CraftTweakerAPI.logWarning("[AgriCraft] " + message);
-    }
+    static void log(String message) { ScriptTransactionCoordinator.log(message); }
 
     private static String origin(PlantPatch patch) {
         return patch.origin == null ? "" : " (" + patch.origin + ")";
     }
 
-    private Transaction remove(ScriptLoader loader) {
-        for (java.util.Iterator<Transaction> iterator = transactions.iterator(); iterator.hasNext();) {
-            Transaction transaction = iterator.next();
-            if (transaction.loader == loader) {
-                iterator.remove();
-                return transaction;
-            }
-        }
-        return null;
-    }
-
-    private static final class Transaction {
-        final ScriptLoader loader;
-        final boolean syntax;
-        final List<PlantPatch> operations = new ArrayList<>();
-        boolean errors;
-
-        Transaction(ScriptLoader loader, boolean syntax) {
-            this.loader = loader;
-            this.syntax = syntax;
-        }
-    }
 }

@@ -17,11 +17,11 @@ public class AgriSoil implements AgriSerializable {
 
     private String path;
     
-    private final boolean enabled;
+    private boolean enabled;
 
-    private final String id;
-    private final String name;
-    private final List<AgriStack> varients;
+    private String id;
+    private String name;
+    private List<AgriStack> varients;
 
     public AgriSoil() {
         this.enabled = true;
@@ -35,6 +35,14 @@ public class AgriSoil implements AgriSerializable {
         this.id = id;
         this.name = name;
         this.varients = varients;
+    }
+
+    public AgriSoil(String id, String name, List<AgriStack> varients, String path, boolean enabled) {
+        this.enabled = enabled;
+        this.id = id;
+        this.name = name;
+        this.varients = varients;
+        this.path = path;
     }
 
     public String getId() {
@@ -51,6 +59,14 @@ public class AgriSoil implements AgriSerializable {
                 .filter(Optional::isPresent)
                 .map(Optional::get)
                 .collect(Collectors.toList());
+    }
+
+    public List<AgriStack> getVarientStacks() {
+        return new java.util.ArrayList<>(this.varients);
+    }
+
+    public String getDefaultName() {
+        return this.name;
     }
 
     public boolean validate() {

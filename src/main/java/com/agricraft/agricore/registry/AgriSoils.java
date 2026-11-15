@@ -28,6 +28,10 @@ public class AgriSoils implements AgriLoadableRegistry<AgriSoil> {
         return this.soils.putIfAbsent(plant.getId(), plant) == null;
     }
 
+    public void replaceSoil(AgriSoil soil) {
+        this.soils.put(soil.getId(), soil);
+    }
+
     public AgriSoil getSoil(String id) {
         return this.soils.get(id);
     }

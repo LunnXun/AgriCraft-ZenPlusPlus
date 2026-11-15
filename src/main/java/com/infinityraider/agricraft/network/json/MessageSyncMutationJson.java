@@ -93,7 +93,7 @@ public class MessageSyncMutationJson extends MessageBase<IMessage> {
     private void removePreviousRawMutations() {
         IAgriRegistry<IAgriMutation> registry = AgriApi.getMutationRegistry();
         AgriCore.getMutations().getAll().stream()
-                .map(mutation -> mutation.getChildId().replace("_plant", "_mutation"))
+                .map(AgriMutation::getId)
                 .map(registry::get)
                 .filter(Optional::isPresent)
                 .map(Optional::get)

@@ -1,6 +1,6 @@
-# AgriCraft Zen++ plant scripts
+# AgriCraft Zen++ scripts
 
-AgriCraft Zen++ loads the normal JSON plants first. CraftTweaker then records plant operations, and AgriCraft applies them once during startup before the final plant, mutation, and API registries are built.
+AgriCraft Zen++ loads the normal JSON data first. CraftTweaker then records script operations, and AgriCraft applies them once during startup before the final soil, plant, mutation, and API registries are built.
 
 Scripts are startup configuration. They are not re-applied by a later CraftTweaker reload, and the server and client must start with the same scripts and texture resources.
 
@@ -38,6 +38,62 @@ Plants.modify("example:iron_plant")
 
 Every builder must end with `register()`. A builder cannot be submitted twice.
 
+## Soil scripts
+
+Soils can be created or modified by id. Variants are block or item matches, and the list methods have the same append, replace, and clear behavior as plant lists.
+
+```zenscript
+import mods.agricraft.Soils;
+
+Soils.create("example:rich_soil")
+    .name("Rich Soil")
+    .clearVariants()
+    .variant(<minecraft:farmland>)
+    .variant(<minecraft:dirt>)
+    .register();
+
+Soils.modify("dirt_soil")
+    .name("Garden Soil")
+    .enabled(true)
+    .register();
+```
+
+Available methods are `create`, `modify`, `name`, `enabled`, `variant`, `addVariant`, `setVariants`, `setVariantStacks`, and `clearVariants`. A soil must retain at least one valid variant.
+
+## Mutation scripts
+
+Mutations use explicit namespaced ids and two parent plants, matching the existing AgriCraft mutation engine.
+
+```zenscript
+import mods.agricraft.Mutations;
+
+Mutations.create("example:iron_mutation")
+    .child("example:iron_plant")
+    .parents("example:parent_a", "example:parent_b")
+    .chance(0.5)
+    .register();
+```
+
+`modify(id)` retains fields that are not set. The available fields are `child`, `parents`, `chance`, and `enabled`. Existing JSON mutations receive stable ids from their path, such as `mod_Botania/mutations/botania_black_mutation.json` becoming `botania:botania_black_mutation`.
+
+## Fertilizer scripts
+
+Fertilizers are runtime adapters, so they use `create` and do not modify JSON.
+
+```zenscript
+import mods.agricraft.Fertilizers;
+
+Fertilizers.create("example:gold_fertilizer")
+    .item(<minecraft:gold_nugget>)
+    .growthTick()
+    .canTriggerMutation(true)
+    .consume(1)
+    .particle("bonemeal")
+    .register();
+```
+
+`growthTick()` is required and invokes the existing crop fertilizer path. `canTriggerMutation` controls cross-crop use, `consume` controls the number of items removed after successful application, and the first release supports the `bonemeal` particle preset. Creative players do not consume items. Scripted adapters are registered after built-in and mod adapters, so they have the highest matching priority.
+
 ## Lists and stacks
 
 The singular methods append to a list: `seed`, `addSeed`, `product`, `addProduct`, `soil`, `addSoil`, `condition`, and `addCondition`.
@@ -70,7 +126,7 @@ Textures use resource identifiers without `.png`, for example `example:blocks/ir
 
 ## Failure and ordering rules
 
-Operations are staged per CraftTweaker loader. A loader that aborts, fails, or reports a script error loses all of its plant operations. Successful loaders are committed in completion order; operations within one loader retain script execution order. An invalid operation is skipped while earlier valid plants remain available.
+Operations from every domain are staged per CraftTweaker loader. A loader that aborts, fails, or reports a script error loses all of its plant, soil, mutation, and fertilizer operations. Successful loaders are committed in completion order; operations within one loader retain script execution order. An invalid operation is skipped while earlier valid definitions remain available.
 
 The `syntax` command only checks scripts. It does not create plant operations.
 

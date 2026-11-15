@@ -9,6 +9,7 @@ import com.infinityraider.agricraft.init.AgriCommands;
 import com.infinityraider.agricraft.init.AgriOreDict;
 import com.infinityraider.agricraft.utility.CustomWoodTypeRegistry;
 import com.infinityraider.agricraft.world.WorldGen;
+import com.infinityraider.agricraft.compat.crafttweaker.ScriptRegistries;
 import com.infinityraider.infinitylib.proxy.base.IProxyBase;
 import com.infinityraider.infinitylib.utility.ReflectionHelper;
 import infinityraider.infinitylib.Tags;
@@ -47,6 +48,7 @@ public interface IProxy extends IProxyBase {
     @Override
     default void postInitStart(FMLPostInitializationEvent event) {
         PluginHandler.postInit();
+        ScriptRegistries.applyFertilizersAndClose();
         AgriOreDict.upgradeOreDict();
         WorldGen.init();
     }
