@@ -76,7 +76,7 @@ public class MessageSyncMutationJson extends MessageBase<IMessage> {
     }
 
     private void saveCache() {
-        final Path worldDir = CoreHandler.getJsonDir().resolve(this.getServerId());
+        final Path worldDir = CoreHandler.getJsonCacheDir().resolve(this.getServerId());
         AgriSaver.saveElements(worldDir, AgriCore.getMutations().getAll());
         AgriCore.getMutations().getAll().stream()
                 .filter(AgriMutation::isEnabled)

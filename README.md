@@ -11,6 +11,7 @@ Refitbench is a suborganization of [CleanroomMC](https://cleanroommc.com) that c
 - Local build setup with Gradle daemon JVM selection and Java 8 compilation.
 - Fork maintainer attribution and license files included in packaged artifacts.
 - CraftTweaker ZenScript support for defining and modifying plants, soils, mutations, and preset fertilizers during startup.
+- Bundled JSON defaults are generated only when `config/agricraft/json` is missing; subsequent startup loads preserve edits and deletions without writing back.
 
 ### ZenScript plant API
 

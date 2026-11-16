@@ -85,7 +85,7 @@ public class MessageSyncPlantJson extends MessageBase<IMessage> {
     }
 
     private void saveCache() {
-        final Path worldDir = CoreHandler.getJsonDir().resolve(this.getServerId());
+        final Path worldDir = CoreHandler.getJsonCacheDir().resolve(this.getServerId());
         AgriSaver.saveElements(worldDir, AgriCore.getPlants().getAll());
         AgriCore.getPlants().getAll().stream()
                 .filter(AgriPlant::isEnabled)

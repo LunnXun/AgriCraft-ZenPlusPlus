@@ -4,6 +4,14 @@ AgriCraft Zen++ loads the normal JSON data first. CraftTweaker then records scri
 
 Scripts are startup configuration. They are not re-applied by a later CraftTweaker reload, and the server and client must start with the same scripts and texture resources.
 
+## JSON files
+
+Bundled defaults are extracted only when `config/agricraft/json` does not exist. Once that directory exists, loading JSON is read-only: edited files keep their contents and formatting, and deleted files or subdirectories are not restored. An empty `json` directory is also preserved, so removing only `json/defaults` allows a script-only setup.
+
+To regenerate all bundled defaults, remove the entire `config/agricraft/json` directory before starting the game. Mod updates do not automatically add new default files to an existing directory. The old `Enable JSON Writeback` setting is no longer used.
+
+Client caches of server-synchronized JSON use `config/agricraft/cache/json` and do not write into the local JSON definitions directory.
+
 ## Basic definition
 
 ```zenscript

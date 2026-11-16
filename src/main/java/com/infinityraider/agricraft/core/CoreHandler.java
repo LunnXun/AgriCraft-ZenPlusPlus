@@ -13,6 +13,7 @@ import com.infinityraider.agricraft.api.v1.mutation.IAgriMutation;
 import com.infinityraider.agricraft.api.v1.plant.IAgriPlant;
 import com.infinityraider.agricraft.api.v1.soil.IAgriSoil;
 import com.infinityraider.agricraft.compat.crafttweaker.ScriptRegistries;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -49,6 +50,10 @@ public final class CoreHandler {
         return jsonDir;
     }
 
+    public static Path getJsonCacheDir() {
+        return configDir.resolve("cache").resolve("json");
+    }
+
     public static void preInit(FMLPreInitializationEvent event) {
         // Setup Config.
         configDir = event.getSuggestedConfigurationFile().getParentFile().toPath().resolve(Tags.MOD_ID);
@@ -65,8 +70,14 @@ public final class CoreHandler {
         // Initialize AgriCore
         AgriCore.init(new ModLogger(), new ModTranslator(), new ModValidator(), new ModConverter(), provider);
 
-        // Transfer Defaults
-        ResourceHelper.findJsonResources().forEach(r -> ResourceHelper.copyResource(r, configDir.resolve(r), false));
+        // Initialize bundled defaults only when the entire JSON directory is missing.
+        try {
+            if (ResourceHelper.initializeJsonDirectory(configDir)) {
+                AgriCore.getLogger(MOD_ID).info("Initialized AgriCraft JSON directory from bundled defaults.");
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException("Unable to initialize AgriCraft JSON directory: " + jsonDir, e);
+        }
 
         // Load the JSON files.
         loadJsons();

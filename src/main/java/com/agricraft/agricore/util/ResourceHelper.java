@@ -18,6 +18,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.*;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -55,6 +56,25 @@ public class ResourceHelper {
         }
 
         return resources;
+    }
+
+    public static boolean initializeJsonDirectory(Path configDir) throws IOException {
+        return initializeJsonDirectory(configDir, ResourceHelper::findJsonResources);
+    }
+
+    static boolean initializeJsonDirectory(Path configDir, Supplier<Set<String>> resources) throws IOException {
+        Path jsonDir = configDir.resolve("json");
+        if (Files.exists(jsonDir)) {
+            if (!Files.isDirectory(jsonDir)) {
+                throw new IOException("AgriCraft JSON path is not a directory: " + jsonDir);
+            }
+            return false;
+        }
+
+        // The json directory itself records initialization, even when defaults are removed later.
+        Files.createDirectories(jsonDir);
+        resources.get().forEach(resource -> copyResource(resource, configDir.resolve(resource), false));
+        return true;
     }
 
     /**
@@ -128,11 +148,14 @@ public class ResourceHelper {
         } catch (IOException ignored) { }
     }
 
-    private static void scanDirectory(Path root, Set<String> out) {
-        try (Stream<Path> stream = Files.walk(root)) {
+    static void scanDirectory(Path root, Set<String> out) {
+        Path defaults = root.resolve("json").resolve("defaults");
+        if (!Files.isDirectory(defaults)) {
+            return;
+        }
+        try (Stream<Path> stream = Files.walk(defaults)) {
             stream.filter(Files::isRegularFile)
-                    .filter(p -> p.getFileName().endsWith(".json"))
-                    .filter(p -> p.startsWith("json/defaults/"))
+                    .filter(p -> p.getFileName().toString().endsWith(".json"))
                     .map(p -> root.relativize(p).toString().replace('\\', '/'))
                     .forEach(out::add);
         } catch (IOException ignored) { }
