@@ -301,6 +301,20 @@ String parserChangelog() {
     return parsedChangelog
 }
 
+tasks.register('writeReleaseNotes') {
+    group = 'publishing'
+    description = 'Writes the current version changelog entry for GitHub Releases.'
+    def releaseNotes = layout.buildDirectory.file('release-notes.md')
+    inputs.file('CHANGELOG.md')
+    inputs.property('mod_version', propertyString('mod_version'))
+    outputs.file(releaseNotes)
+    doLast {
+        def output = releaseNotes.get().asFile
+        output.parentFile.mkdirs()
+        output.setText(parserChangelog(), 'UTF-8')
+    }
+}
+
 tasks.register('generateMixinJson') {
     group 'cleanroom helpers'
     def missingConfig = propertyStringList('mixin_configs').findAll(config -> !file("src/main/resources/mixins.${config}.json").exists())

@@ -1,5 +1,40 @@
 # Changelog
 
+## [2.19.0] - 2026-11-16
+
+First AgriCraft Zen++ release, based on Refitbench AgriCraft 2.18.0.
+
+### Added
+- Startup ZenScript APIs for creating and modifying plants, soils, and mutations through CraftTweaker2.
+- Preset fertilizer definitions with item or ore dictionary matching, growth ticks, mutation permission, consumption after successful application, and optional bonemeal particles. Script fertilizers take priority over built-in and mod adapters.
+- Plant builders covering the existing JSON fields, including seeds, products, soil and block requirements, light, growth, drops, descriptions, and rendering.
+- Static item inputs with metadata and NBT support, plus exact ore dictionary name matching.
+- Shared loader transactions across all four scripting domains. Failed or aborted loaders discard their staged definitions; invalid individual definitions preserve the previous valid value.
+- Stable IDs for existing JSON mutations, derived from their relative paths when no ID is provided.
+- API documentation in `docs/zenscript-plants.md` and automated tests for registration, transactions, item matching, textures, and JSON loading.
+- GitHub Releases publishing for version tags, including the runtime JAR and this version's changelog entry.
+
+### Changed
+- CraftTweaker2 is now required separately. The build and tests use `1.12-4.1.20.711`.
+- JSON remains the base configuration, with scripts applied once before the final registries are built. Definitions are not re-applied by runtime reload.
+- Custom plant textures retain their actual growth stage count from 1 to 16; default plants retain eight stages.
+- Bundled JSON defaults are extracted only when the entire `config/agricraft/json` directory is missing. Existing files, formatting, and deletions are preserved, including an empty directory or deleted `json/defaults`.
+- Server-synchronized JSON caches now use `config/agricraft/cache/json`, separate from local definitions. Script definitions are not written into bundled defaults.
+- Fork branding, maintainer attribution, packaged license notices, and build setup. Gradle runs on Java 25; compilation and tests target Java 8.
+
+### Fixed
+- Ore dictionary block conditions retain the exact requested dictionary name instead of relying on a representative item's other dictionary entries.
+- Plant textures no longer gain wheat stages when fewer than eight are supplied, or silently lose stages above eight.
+- Bundled JSON resource discovery in development runs.
+- The Forge mod version now follows the build version, and the update URL follows the configured metadata instead of legacy placeholders.
+
+### Installation Notes
+- Requires Minecraft 1.12.2, Forge (or a compatible Cleanroom environment), and CraftTweaker2. Cleanroom is optional; standard Forge uses Java 8.
+- Install `agricraft-2.19.0.jar` in place of the original AgriCraft JAR. InfinityLib is included.
+- Clients and servers must use the same mod version, scripts, and custom texture resources. Texture resources must be available at startup.
+- Fertilizers use fixed presets; arbitrary script callbacks and runtime registration are outside this release's scope.
+- To regenerate bundled JSON defaults, remove the entire `config/agricraft/json` directory before startup. Removing only files or `json/defaults` does not regenerate them, and updates do not automatically add defaults to an existing directory.
+
 ## [2.18.0] - 2026-05-31
 
 ### Added

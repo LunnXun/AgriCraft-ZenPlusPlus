@@ -13,9 +13,20 @@ Refitbench is a suborganization of [CleanroomMC](https://cleanroommc.com) that c
 - CraftTweaker ZenScript support for defining and modifying plants, soils, mutations, and preset fertilizers during startup.
 - Bundled JSON defaults are generated only when `config/agricraft/json` is missing; subsequent startup loads preserve edits and deletions without writing back.
 
-### ZenScript plant API
+### Installation
 
-The first scripting layer is documented in [docs/zenscript-plants.md](docs/zenscript-plants.md). Scripts use `Plants.create(id)` and `Plants.modify(id)`, and every builder must finish with `.register()`.
+- Minecraft 1.12.2 with Forge, or a compatible Cleanroom environment. Standard Forge runs on Java 8; Cleanroom is optional.
+- CraftTweaker2 is required separately. This release is built and tested against `1.12-4.1.20.711`.
+- Install `agricraft-2.19.0.jar` from this repository's GitHub Releases in place of the original AgriCraft JAR. InfinityLib is bundled.
+- Install the same mod version, scripts, and custom texture resources on the client and server.
+
+### ZenScript API
+
+The API is documented in [docs/zenscript-plants.md](docs/zenscript-plants.md). `Plants`, `Soils`, and `Mutations` provide `create(id)` and `modify(id)`; `Fertilizers` provides `create(id)` with preset growth behavior. Every builder must finish with `.register()`.
+
+These APIs configure definitions during startup on top of JSON. They do not support runtime reload or arbitrary script callbacks, and do not add dedicated scripting APIs for irrigation, machines, or other runtime systems.
+
+Bundled JSON defaults are generated only if the entire `config/agricraft/json` directory is missing. Removing individual files or only `json/defaults` preserves those deletions. Remove the whole `json` directory to regenerate defaults; updates do not automatically add defaults to an existing directory. Server-synchronized JSON is cached separately in `config/agricraft/cache/json`.
 
 ### Changes inherited from Refitbench
 
@@ -54,7 +65,7 @@ From PowerShell in the project directory:
 
 The `build` task compiles the mod, runs tests, and produces the packaged artifacts under `build/libs`. To run only tests, use `.\gradlew.bat test`.
 
-Pushing a version tag matching `mod_version` (for example, `2.18.0` or `v2.18.0`) builds the project in GitHub Actions and attaches the runtime JAR to a GitHub Release. Maven, CurseForge, and Modrinth publishing are disabled and are not part of the release workflow yet.
+Pushing a version tag matching `mod_version` (for example, `2.19.0` or `v2.19.0`) builds and tests the project in GitHub Actions, uses the matching CHANGELOG entry as the release notes, and attaches the runtime JAR to a GitHub Release. Maven, CurseForge, and Modrinth publishing are disabled and are not part of the release workflow yet.
 
 ### License and attribution
 

@@ -45,7 +45,7 @@ jobs:
           echo "version=$configured_version" >> "$GITHUB_OUTPUT"
 
       - name: Build release artifacts
-        run: ./gradlew build --no-daemon --stacktrace
+        run: ./gradlew build writeReleaseNotes --no-daemon --stacktrace
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3.0.4
@@ -53,5 +53,5 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: AgriCraft Zen++ ${{ github.ref_name }}
           files: build/libs/agricraft-${{ steps.version.outputs.version }}.jar
-          generate_release_notes: true
+          body_path: build/release-notes.md
           fail_on_unmatched_files: true
