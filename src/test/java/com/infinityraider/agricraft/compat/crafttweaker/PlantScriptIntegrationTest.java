@@ -5,6 +5,8 @@ import com.agricraft.agricore.defaults.*;
 import com.agricraft.agricore.plant.*;
 import com.infinityraider.agricraft.api.v1.AgriApi;
 import com.infinityraider.agricraft.api.v1.mutation.IAgriMutation;
+import com.infinityraider.agricraft.compat.jei.produce.ProduceRecipeWrapper;
+import com.infinityraider.agricraft.compat.jei.mutation.MutationRecipeWrapper;
 import com.infinityraider.agricraft.core.CoreHandler;
 import com.infinityraider.agricraft.core.JsonHelper;
 import com.infinityraider.agricraft.core.JsonPlant;
@@ -21,6 +23,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import mezz.jei.api.ingredients.IIngredients;
+import mezz.jei.api.recipe.IRecipeWrapper;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Bootstrap;
@@ -111,6 +116,8 @@ class PlantScriptIntegrationTest {
     @Test
     void exactOreConditionChecksTheFullRequestedBlockCount() {
         OreDictionary.registerOre("agricraftZenConditionIron", new ItemStack(Blocks.IRON_BLOCK));
+        OreDictionary.registerOre("agricraftZenConditionIron", new ItemStack(Blocks.IRON_ORE));
+        OreDictionary.registerOre("agricraftZenConditionIron", new ItemStack(Items.IRON_INGOT));
         OreDictionary.registerOre("agricraftZenConditionShared", new ItemStack(Blocks.IRON_BLOCK));
         OreDictionary.registerOre("agricraftZenConditionShared", new ItemStack(Blocks.GOLD_BLOCK));
         IOreDictEntry ore = (IOreDictEntry) Proxy.newProxyInstance(IOreDictEntry.class.getClassLoader(),
@@ -120,13 +127,45 @@ class PlantScriptIntegrationTest {
                     return null;
                 });
         create("condition").condition(ore, 2, 0, -2, 0, 1, -2, 0).register();
+        create("condition_parent_a").register();
+        create("condition_parent_b").register();
         apply();
-        JsonPlant plant = new JsonPlant(AgriCore.getPlants().getPlant("zen_test:condition"));
+        CoreHandler.initPlants();
+        com.infinityraider.agricraft.api.v1.plant.IAgriPlant plant = AgriApi.getPlantRegistry().get("zen_test:condition").get();
         BlockPos crop = new BlockPos(10, 64, 10);
         assertFalse(plant.getGrowthRequirement().hasValidConditions(
                 world(Blocks.IRON_BLOCK.getDefaultState(), Blocks.GOLD_BLOCK.getDefaultState()), crop));
         assertTrue(plant.getGrowthRequirement().hasValidConditions(
-                world(Blocks.IRON_BLOCK.getDefaultState(), Blocks.IRON_BLOCK.getDefaultState()), crop));
+                world(Blocks.IRON_BLOCK.getDefaultState(), Blocks.IRON_ORE.getDefaultState()), crop));
+
+        List<List<ItemStack>> produceInputs = jeiInputs(new ProduceRecipeWrapper(plant));
+        assertEquals(3, produceInputs.size());
+        assertOreAlternatives(produceInputs.get(2));
+        IAgriMutation mutation = JsonHelper.wrap(new AgriMutation(0.5, "zen_test:condition", "zen_test:condition_parent_a",
+                "zen_test:condition_parent_b", "test_mutation.json", true)).get();
+        List<List<ItemStack>> mutationInputs = jeiInputs(new MutationRecipeWrapper(mutation));
+        assertEquals(4, mutationInputs.size());
+        assertOreAlternatives(mutationInputs.get(3));
+    }
+
+    private static void assertOreAlternatives(List<ItemStack> stacks) {
+        assertEquals(2, stacks.size());
+        assertEquals(new ItemStack(Blocks.IRON_BLOCK).getItem(), stacks.get(0).getItem());
+        assertEquals(new ItemStack(Blocks.IRON_ORE).getItem(), stacks.get(1).getItem());
+        assertTrue(stacks.stream().allMatch(stack -> stack.getCount() == 2));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<List<ItemStack>> jeiInputs(IRecipeWrapper wrapper) {
+        AtomicReference<List<List<ItemStack>>> inputs = new AtomicReference<>();
+        wrapper.getIngredients((IIngredients) Proxy.newProxyInstance(IIngredients.class.getClassLoader(),
+                new Class<?>[]{IIngredients.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("setInputLists")) {
+                        inputs.set((List<List<ItemStack>>) args[1]);
+                    }
+                    return null;
+                }));
+        return inputs.get();
     }
 
     @Test

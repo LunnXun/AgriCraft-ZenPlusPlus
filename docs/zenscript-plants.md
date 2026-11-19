@@ -55,7 +55,6 @@ import mods.agricraft.Soils;
 
 Soils.create("example:rich_soil")
     .name("Rich Soil")
-    .clearVariants()
     .variant(<minecraft:farmland>)
     .variant(<minecraft:dirt>)
     .register();
@@ -66,7 +65,7 @@ Soils.modify("dirt_soil")
     .register();
 ```
 
-Available methods are `create`, `modify`, `name`, `enabled`, `variant`, `addVariant`, `setVariants`, `setVariantStacks`, and `clearVariants`. A soil must retain at least one valid variant.
+Available methods are `create`, `modify`, `name`, `enabled`, `variant`, `addVariant`, `setVariants`, `setVariantStacks`, and `clearVariants`. New soils start with no variants; add at least one valid variant. `modify` retains the existing variants unless you replace or clear them.
 
 ## Mutation scripts
 
@@ -119,6 +118,8 @@ Plants.create("example:tagged_plant")
 
 Dynamic ingredients, predicates, and transformers are rejected when `register()` resolves the stack. Ore dictionary entries are preserved by name and can be used directly as static stack inputs.
 
+Seed inputs, soil variants, block conditions, and fertilizer inputs match members of the requested ore dictionary entry, not just its first member. JEI cycles the alternatives for soil and the displayed block condition. A crop's produced seed and each harvest product must be a concrete stack: an ore dictionary output uses its first registered member. Use a specific item if the output must not depend on registration order.
+
 ## Plant settings
 
 The builder exposes the JSON plant fields through these methods:
@@ -131,6 +132,8 @@ The builder exposes the JSON plant fields through these methods:
 Textures use resource identifiers without `.png`, for example `example:blocks/iron_plant/0`. A plant can have 1 to 16 growth stages. The built-in JSON plants continue to use their usual eight wheat stages where no custom texture is supplied.
 
 `renderType` accepts `hash` and `cross` (case insensitive). New plants are enabled, use their id as their name, and use `<id> Seeds` as their seed name. Their description and all item, soil, product, and condition lists start empty. Growth chance is `0.9`, growth bonus is `0.025`, bonemeal is enabled, and tier is `1`. Weedable and aggressive are false; spread chance is `0.1`, spawn and grass drop chances are `0`, seed drop chance is `1`, and seed drop bonus is `0`. Light defaults to `10..16`, rendering to `hash`, and textures to the vanilla wheat seed and eight wheat stages. Add a soil before attempting to plant the new crop.
+
+Planting into crop sticks requires compatible soil, valid light, all block conditions, and free space above the sticks. An unsuccessful attempt does not consume the seed or empty the trowel.
 
 ## Failure and ordering rules
 

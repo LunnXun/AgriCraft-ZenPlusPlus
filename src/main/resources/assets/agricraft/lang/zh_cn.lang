@@ -1036,5 +1036,6 @@ agricraft.soil.soul_sand_soil.name=灵魂沙
 // Player Messages
 // ===================================
 agricraft_message.invalidSoil=该土壤不适合此种子。您不能在这里种植它。
-agricraft_message.unmetConditions=警告：此植物有额外的要求尚未满足。
-agricraft_message.invalidLight=警告：此植物在当前光照水平下无法生长。
+agricraft_message.unmetConditions=此种子的额外种植条件尚未满足，无法播种。
+agricraft_message.invalidLight=当前光照不符合此种子的要求，无法播种。
+agricraft_message.blockedCrop=请清空作物架上方的空间后再播种。

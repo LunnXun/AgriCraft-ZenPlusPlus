@@ -16,6 +16,7 @@ final class SoilData {
         SoilData data = from(new AgriSoil());
         data.id = id;
         data.name = id;
+        data.variants.clear();
         String path = id.replace(':', '/');
         data.path = "crafttweaker/" + (path.endsWith("_soil") ? path : path + "_soil") + ".json";
         data.enabled = true;

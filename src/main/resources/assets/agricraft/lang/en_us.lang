@@ -113,8 +113,9 @@ agricraft_tooltip.none=none
 // Player Messages
 // ========================================
 agricraft_message.invalidSoil=The soil is not valid for this seed. You can't plant it here.
-agricraft_message.unmetConditions=Caution: This plant has additional requirements that are unmet.
-agricraft_message.invalidLight=Caution: This plant won't grow with the current light level.
+agricraft_message.unmetConditions=This seed cannot be planted until its additional requirements are met.
+agricraft_message.invalidLight=This seed cannot be planted at the current light level.
+agricraft_message.blockedCrop=Clear the space above the crop sticks before planting.
 
 // ========================================
 // Method Descriptions

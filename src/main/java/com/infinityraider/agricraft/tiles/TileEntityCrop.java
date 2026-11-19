@@ -9,6 +9,7 @@ import com.infinityraider.agricraft.api.v1.crop.IAgriCrop;
 import com.infinityraider.agricraft.api.v1.fertilizer.IAgriFertilizer;
 import com.infinityraider.agricraft.api.v1.misc.IAgriDisplayable;
 import com.infinityraider.agricraft.api.v1.plant.IAgriPlant;
+import com.infinityraider.agricraft.api.v1.requirement.IGrowthRequirement;
 import com.infinityraider.agricraft.api.v1.seed.AgriSeed;
 import com.infinityraider.agricraft.api.v1.soil.IAgriSoil;
 import com.infinityraider.agricraft.api.v1.stat.IAgriStat;
@@ -95,32 +96,22 @@ public class TileEntityCrop extends TileEntityBase implements IAgriCrop, IDebugg
             return MethodResult.FAIL;
         }
 
-        // If the soil is wrong, report and abort.
-        if (!seed.getPlant().getGrowthRequirement().hasValidSoil(this.getWorld(), pos)) {
-            MessageUtil.messagePlayer(player, "`7" + AgriCore.getTranslator().translate("agricraft_message.invalidSoil") + "`r");
-            return MethodResult.FAIL;
+        final World world = this.getWorld();
+        final IGrowthRequirement requirement = seed.getPlant().getGrowthRequirement();
+        final String failure;
+        if (!requirement.hasValidSoil(world, pos)) {
+            failure = "agricraft_message.invalidSoil";
+        } else if (!world.isAirBlock(pos.up())) {
+            failure = "agricraft_message.blockedCrop";
+        } else if (!requirement.hasValidLight(world, pos)) {
+            failure = "agricraft_message.invalidLight";
+        } else if (!requirement.hasValidConditions(world, pos)) {
+            failure = "agricraft_message.unmetConditions";
+        } else {
+            return this.setSeed(seed) ? MethodResult.SUCCESS : MethodResult.FAIL;
         }
-
-        // If the additional conditions are wrong, warn and continue.
-        if (!seed.getPlant().getGrowthRequirement().hasValidConditions(this.getWorld(), pos)) {
-            MessageUtil.messagePlayer(player, "`7" + AgriCore.getTranslator().translate("agricraft_message.unmetConditions") + "`r");
-        }
-
-        // If the lighting is wrong, warn and continue.
-        if (!seed.getPlant().getGrowthRequirement().hasValidLight(this.getWorld(), pos)) {
-            MessageUtil.messagePlayer(player, "`7" + AgriCore.getTranslator().translate("agricraft_message.invalidLight") + "`r");
-        }
-
-//        // Notify event listeners of a planting event.
-//        if (!MinecraftForge.EVENT_BUS.post(new CropPlantedEvent(this, seed.get(), player))) {
-//            // The event was aborted! Abort!
-//            return false;
-//        }
-        // Actually plant the seed.
-        this.setSeed(seed);
-
-        // The method was a success!
-        return MethodResult.SUCCESS;
+        MessageUtil.messagePlayer(player, "`7" + AgriCore.getTranslator().translate(failure) + "`r");
+        return MethodResult.FAIL;
     }
 
     @Override

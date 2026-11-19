@@ -86,6 +86,11 @@ public class FuzzyStack {
     }
 
     @Nonnull
+    public Optional<String> getOreName() {
+        return Optional.ofNullable(this.oreName);
+    }
+
+    @Nonnull
     public Item getItem() {
         return this.stack.getItem();
     }

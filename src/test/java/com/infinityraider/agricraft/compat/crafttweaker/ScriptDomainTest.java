@@ -9,15 +9,23 @@ import com.agricraft.agricore.plant.AgriPlant;
 import com.agricraft.agricore.plant.AgriSoil;
 import com.infinityraider.agricraft.api.v1.AgriApi;
 import com.infinityraider.agricraft.api.v1.fertilizer.IAgriFertilizer;
+import com.infinityraider.agricraft.compat.vanilla.SeedWrapper;
 import com.infinityraider.agricraft.compat.vanilla.BonemealWrapper;
+import com.infinityraider.agricraft.core.JsonPlant;
+import com.infinityraider.agricraft.core.JsonSoil;
 import com.infinityraider.agricraft.core.ModConverter;
 import com.infinityraider.agricraft.core.ModValidator;
+import com.infinityraider.agricraft.impl.v1.AgriSoilRegistry;
 import crafttweaker.api.item.IItemStack;
 import crafttweaker.api.oredict.IOreDictEntry;
 import crafttweaker.runtime.ScriptLoader;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
+import java.util.Random;
+import net.minecraft.block.BlockDirt;
+import net.minecraft.block.BlockFarmland;
 import net.minecraft.init.Bootstrap;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
@@ -66,7 +74,7 @@ class ScriptDomainTest {
     @Test
     void soilsAndMutationsCreateAndModifyByStableId() {
         new SoilBuilder("zen_test:rich_soil", true, soils)
-                .name("Rich Soil").clearVariants().variant(item(new ItemStack(Blocks.DIRT)))
+                .name("Rich Soil").variant(item(new ItemStack(Blocks.DIRT)))
                 .variant(item(new ItemStack(Blocks.FARMLAND))).register();
         new SoilBuilder("zen_test:rich_soil", false, soils).name("Very Rich Soil").register();
         new MutationBuilder("zen_test:flower_mutation", true, mutations)
@@ -89,6 +97,71 @@ class ScriptDomainTest {
         AgriMutation synchronizedMutation = new com.google.gson.Gson().fromJson(
                 new com.google.gson.Gson().toJson(mutation), AgriMutation.class);
         assertEquals(mutation.getId(), synchronizedMutation.getId());
+    }
+
+    @Test
+    void scriptedFarmlandDoesNotInheritDirtOrMatchSandOrPodzol() {
+        String id = "zen_test:farmland_only";
+        new SoilBuilder(id, true, soils).name("Farmland")
+                .variant(new PlantStack(item(new ItemStack(Blocks.FARMLAND))).ignoreMeta(true))
+                .register();
+        new SoilBuilder("zen_test:empty_soil", true, soils).register();
+        coordinator.finish(loader, true);
+        soils.apply(AgriCore.getSoils(), true);
+
+        AgriSoil soil = AgriCore.getSoils().getSoil(id);
+        assertEquals(1, soil.getVarientStacks().size());
+        assertFalse(AgriCore.getSoils().hasSoil("zen_test:empty_soil"));
+        AgriSoilRegistry registry = new AgriSoilRegistry();
+        registry.add(new JsonSoil(soil));
+        assertEquals(id, registry.get(Blocks.FARMLAND.getDefaultState()).get().getId());
+        assertTrue(registry.contains(Blocks.FARMLAND.getDefaultState().withProperty(BlockFarmland.MOISTURE, 7)));
+        assertFalse(registry.contains(Blocks.DIRT.getDefaultState()));
+        assertFalse(registry.contains(Blocks.DIRT.getDefaultState().withProperty(BlockDirt.VARIANT, BlockDirt.DirtType.PODZOL)));
+        assertFalse(registry.contains(Blocks.SAND.getDefaultState()));
+    }
+
+    @Test
+    void scriptedOreSoilMatchesMultipleMembersButNotOtherOres() {
+        String oreName = "agricraftZenSoilAlternatives";
+        OreDictionary.registerOre(oreName, new ItemStack(Blocks.DIRT));
+        OreDictionary.registerOre(oreName, new ItemStack(Blocks.SAND));
+        new SoilBuilder("zen_test:ore_soil", true, soils).variant(ore(oreName)).register();
+        coordinator.finish(loader, true);
+        soils.apply(AgriCore.getSoils(), true);
+
+        AgriSoilRegistry registry = new AgriSoilRegistry();
+        registry.add(new JsonSoil(AgriCore.getSoils().getSoil("zen_test:ore_soil")));
+        assertTrue(registry.contains(Blocks.DIRT.getDefaultState()));
+        assertTrue(registry.contains(Blocks.SAND.getDefaultState()));
+        assertFalse(registry.contains(Blocks.FARMLAND.getDefaultState()));
+    }
+
+    @Test
+    void scriptedOreSeedsAcceptMultipleMembersButOreProductsRemainConcrete() {
+        String oreName = "agricraftZenSeedAndProductAlternatives";
+        OreDictionary.registerOre(oreName, new ItemStack(Items.WHEAT_SEEDS));
+        OreDictionary.registerOre(oreName, new ItemStack(Items.BEETROOT_SEEDS));
+        new PlantBuilder("zen_test:ore_seed", true, plants).seed(ore(oreName))
+                .product(ore(oreName), 2, 2, 1, true).register();
+        coordinator.finish(loader, true);
+        plants.apply(AgriCore.getPlants(), true);
+        JsonPlant plant = new JsonPlant(AgriCore.getPlants().getPlant("zen_test:ore_seed"));
+        AgriApi.getPlantRegistry().add(plant);
+        try {
+            SeedWrapper wrapper = new SeedWrapper();
+            assertEquals(plant, wrapper.valueOf(new ItemStack(Items.WHEAT_SEEDS)).get().getPlant());
+            assertEquals(plant, wrapper.valueOf(new ItemStack(Items.BEETROOT_SEEDS)).get().getPlant());
+            assertFalse(wrapper.accepts(new ItemStack(Items.PUMPKIN_SEEDS)));
+
+            List<ItemStack> products = new ArrayList<>();
+            plant.getHarvestProducts(products::add, null, null, new Random(0));
+            assertEquals(1, products.size());
+            assertEquals(Items.WHEAT_SEEDS, products.get(0).getItem());
+            assertEquals(2, products.get(0).getCount());
+        } finally {
+            AgriApi.getPlantRegistry().remove(plant);
+        }
     }
 
     @Test
@@ -144,12 +217,15 @@ class ScriptDomainTest {
     void scriptedFertilizerCanMatchAnExactOreDictionaryEntry() {
         String oreName = "agricraftZenFertilizerTest";
         OreDictionary.registerOre(oreName, new ItemStack(Items.GOLD_INGOT));
+        OreDictionary.registerOre(oreName, new ItemStack(Items.IRON_INGOT));
         new FertilizerBuilder("zen_test:ore_fertilizer", fertilizers)
                 .item(ore(oreName)).growthTick().register();
         coordinator.finish(loader, true);
         fertilizers.apply(true);
 
         assertTrue(AgriApi.getFertilizerRegistry().hasAdapter(new ItemStack(Items.GOLD_INGOT)));
+        assertTrue(AgriApi.getFertilizerRegistry().hasAdapter(new ItemStack(Items.IRON_INGOT)));
+        assertFalse(AgriApi.getFertilizerRegistry().hasAdapter(new ItemStack(Items.DIAMOND)));
     }
 
     private static void resetCore() {

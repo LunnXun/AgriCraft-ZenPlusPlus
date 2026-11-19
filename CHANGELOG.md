@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- Newly created script soils no longer silently accept dirt. Define each allowed variant explicitly.
+- Crop sticks reject planting when soil, light, or other growth conditions are invalid or the space above is blocked, without consuming the seed.
+- JEI cycles eligible soil and ore dictionary block options in the produce and mutation views instead of showing only the first choice.
+
 ## [2.19.0] - 2026-11-16
 
 First AgriCraft Zen++ release, based on Refitbench AgriCraft 2.18.0.

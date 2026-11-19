@@ -8,6 +8,7 @@ import com.infinityraider.agricraft.api.v1.AgriApi;
 import com.infinityraider.agricraft.api.v1.crop.IAgriCrop;
 import com.infinityraider.agricraft.api.v1.items.IAgriTrowelItem;
 import com.infinityraider.agricraft.api.v1.seed.AgriSeed;
+import com.infinityraider.agricraft.api.v1.util.MethodResult;
 import com.infinityraider.agricraft.init.AgriBlocks;
 import com.infinityraider.agricraft.items.tabs.AgriTabs;
 import com.infinityraider.agricraft.reference.AgriCraftConfig;
@@ -109,7 +110,10 @@ public class ItemTrowel extends ItemBase implements IAgriTrowelItem, IItemWithMo
                     return EnumActionResult.FAIL;
                 }
             } else if (trowel_seed.isPresent() && !crop.hasSeed()) {
-                if (crop.setSeed(trowel_seed.get())) {
+                if (world.isRemote) {
+                    return EnumActionResult.SUCCESS;
+                }
+                if (crop.onApplySeeds(trowel_seed.get(), player) == MethodResult.SUCCESS) {
                     final int growthstage = StackHelper.getTag(stack).getInteger(AgriNBT.LEVEL);
                     crop.setGrowthStage(growthstage);
                     stack.setTagCompound(new NBTTagCompound());
