@@ -1,11 +1,11 @@
 # Changelog
 
-## [Unreleased]
+## [2.19.1] - 2026-11-19
 
 ### Fixed
 - Newly created script soils no longer silently accept dirt. Define each allowed variant explicitly.
-- Crop sticks reject planting when soil, light, or other growth conditions are invalid or the space above is blocked, without consuming the seed.
-- JEI cycles eligible soil and ore dictionary block options in the produce and mutation views instead of showing only the first choice.
+- Crop sticks reject planting and trowel transplants when the soil, light, or block conditions are invalid or the space above is blocked. Failed attempts do not consume the seed or empty the trowel.
+- JEI cycles eligible soil and ore dictionary block options in the produce and mutation views instead of showing only the first choice. In-world ore dictionary matching is unchanged.
 
 ## [2.19.0] - 2026-11-16
 

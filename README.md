@@ -17,7 +17,7 @@ Refitbench is a suborganization of [CleanroomMC](https://cleanroommc.com) that c
 
 - Minecraft 1.12.2 with Forge, or a compatible Cleanroom environment. Standard Forge runs on Java 8; Cleanroom is optional.
 - CraftTweaker2 is required separately. This release is built and tested against `1.12-4.1.20.711`.
-- Install `agricraft-2.19.0.jar` from this repository's GitHub Releases in place of the original AgriCraft JAR. InfinityLib is bundled.
+- Install the `agricraft-<version>.jar` from this repository's GitHub Releases in place of the original AgriCraft JAR. InfinityLib is bundled.
 - Install the same mod version, scripts, and custom texture resources on the client and server.
 
 ### ZenScript API
