@@ -210,27 +210,29 @@ public final class CropEventRegistry implements CropScriptHooks.Handler {
     @Override
     public CropScriptHooks.PlantResult onPlant(TileEntityCrop crop, AgriSeed seed, CropPlantSource source,
                                                @Nullable EntityPlayer player, @Nullable ItemStack seedStack,
-                                               @Nullable CropInstanceState initialState) {
+                                               @Nullable CropInstanceState initialState, int initialStage) {
         List<ListenerEntry> listeners = collectListeners(EventKind.PLANT, seed.getPlant().getId());
         if (listeners.isEmpty()) {
-            return new CropScriptHooks.PlantResult(false, initialState);
+            return new CropScriptHooks.PlantResult(false, initialState, initialStage);
         }
         CropInstanceState committedState = initialState == null ? new CropInstanceState() : initialState.copy();
+        int committedStage = initialStage;
         boolean canceled = false;
 
         for (ListenerEntry entry : listeners) {
             CropInstanceState draftState = committedState.copy();
-            CropContext ctx = new CropContext(crop, seed, draftState);
+            CropContext ctx = new CropContext(crop, seed, draftState, committedStage, true);
             CropPlantEvent event = new CropPlantEvent(ctx, source, player, seedStack, canceled);
             try {
                 ((CropPlantHandler) entry.handler).handle(event);
                 committedState = draftState;
+                committedStage = ctx.getStage();
                 canceled = event.isCanceled();
             } catch (Throwable t) {
                 errorLimiter.report(entry.scope, "onPlant", entry.origin, t);
             }
         }
-        return new CropScriptHooks.PlantResult(canceled, committedState.isEmpty() ? null : committedState);
+        return new CropScriptHooks.PlantResult(canceled, committedState.isEmpty() ? null : committedState, committedStage);
     }
 
     @Override
@@ -240,18 +242,20 @@ public final class CropEventRegistry implements CropScriptHooks.Handler {
         if (listeners.isEmpty()) return false;
 
         CropInstanceState committedState = crop.snapshotScriptState();
+        int committedStage = crop.getGrowthStage();
         boolean canceled = false;
         int consumeCount = 0;
         boolean consumeIgnoreCreative = false;
 
         for (ListenerEntry entry : listeners) {
             CropInstanceState draftState = committedState.copy();
-            CropContext ctx = new CropContext(crop, null, draftState);
+            CropContext ctx = new CropContext(crop, null, draftState, committedStage, true);
             CropInteractEvent event = new CropInteractEvent(ctx, player, hand, heldItem,
                     canceled, consumeCount, consumeIgnoreCreative);
             try {
                 ((CropInteractHandler) entry.handler).handle(event);
                 committedState = draftState;
+                committedStage = ctx.getStage();
                 canceled = event.isCanceled();
                 consumeCount = event.getConsumeCount();
                 consumeIgnoreCreative = event.isConsumeIgnoreCreative();
@@ -260,7 +264,7 @@ public final class CropEventRegistry implements CropScriptHooks.Handler {
             }
         }
 
-        crop.commitScriptState(committedState);
+        crop.commitScriptStateAndStage(committedState, committedStage);
         if (consumeCount > 0 && heldItem != null && !heldItem.isEmpty()
                 && (consumeIgnoreCreative || !player.isCreative())) {
             heldItem.shrink(Math.min(consumeCount, heldItem.getCount()));
@@ -283,6 +287,7 @@ public final class CropEventRegistry implements CropScriptHooks.Handler {
         }
 
         CropInstanceState committedState = crop.snapshotScriptState();
+        int committedStage = crop.getGrowthStage();
         boolean allowed = defaultAllowed;
         boolean consumeItem = true;
         boolean skipDefaultGrowth = false;
@@ -290,13 +295,14 @@ public final class CropEventRegistry implements CropScriptHooks.Handler {
 
         for (ListenerEntry entry : listeners) {
             CropInstanceState draftState = committedState.copy();
-            CropContext ctx = new CropContext(crop, null, draftState);
+            CropContext ctx = new CropContext(crop, null, draftState, committedStage, true);
             CropFertilizeEvent event = new CropFertilizeEvent(ctx, player, fertilizerStack, fertilizerId,
                     fertilizer != null && fertilizer.canTriggerMutation(),
                     allowed, consumeItem, skipDefaultGrowth, canceled);
             try {
                 ((CropFertilizeHandler) entry.handler).handle(event);
                 committedState = draftState;
+                committedStage = ctx.getStage();
                 allowed = event.isAllowed();
                 consumeItem = event.isConsumeItem();
                 skipDefaultGrowth = event.isSkipDefaultGrowth();
@@ -306,7 +312,7 @@ public final class CropEventRegistry implements CropScriptHooks.Handler {
             }
         }
 
-        crop.commitScriptState(committedState);
+        crop.commitScriptStateAndStage(committedState, committedStage);
         return new CropScriptHooks.FertilizeResult(canceled, allowed, consumeItem, skipDefaultGrowth);
     }
 
@@ -322,6 +328,7 @@ public final class CropEventRegistry implements CropScriptHooks.Handler {
         }
 
         CropInstanceState committedState = crop.snapshotScriptState();
+        int committedStage = crop.getGrowthStage();
         CropModifierStore committedTemp = new CropModifierStore();
         boolean fertile = baseFertile;
         int growthStep = 1;
@@ -330,12 +337,13 @@ public final class CropEventRegistry implements CropScriptHooks.Handler {
         for (ListenerEntry entry : listeners) {
             CropInstanceState draftState = committedState.copy();
             CropModifierStore draftTemp = committedTemp.copy();
-            CropContext ctx = new CropContext(crop, null, draftState);
+            CropContext ctx = new CropContext(crop, null, draftState, committedStage, true);
             CropGrowthCheckEvent event = new CropGrowthCheckEvent(ctx, source, player,
                     baseFertile, fertile, growthStep, draftTemp, canceled);
             try {
                 ((CropGrowthCheckHandler) entry.handler).handle(event);
                 committedState = draftState;
+                committedStage = ctx.getStage();
                 committedTemp = draftTemp;
                 fertile = event.isFertile();
                 growthStep = event.getGrowthStep();
@@ -345,7 +353,7 @@ public final class CropEventRegistry implements CropScriptHooks.Handler {
             }
         }
 
-        crop.commitScriptState(committedState);
+        crop.commitScriptStateAndStage(committedState, committedStage);
         return new CropScriptHooks.GrowthCheckResult(canceled, fertile, growthStep,
                 committedTemp.isEmpty() ? null : committedTemp);
     }
@@ -362,6 +370,7 @@ public final class CropEventRegistry implements CropScriptHooks.Handler {
         }
 
         CropInstanceState committedState = crop.snapshotScriptState();
+        int committedStage = crop.getGrowthStage();
         CropModifierStore committedTemp = new CropModifierStore();
         int resetStage = 0;
         List<ItemStack> committedExtras = new ArrayList<>();
@@ -371,12 +380,13 @@ public final class CropEventRegistry implements CropScriptHooks.Handler {
             CropInstanceState draftState = committedState.copy();
             CropModifierStore draftTemp = committedTemp.copy();
             List<ItemStack> draftExtras = copyStacks(committedExtras);
-            CropContext ctx = new CropContext(crop, null, draftState);
+            CropContext ctx = new CropContext(crop, null, draftState, committedStage, true);
             CropHarvestPrepareEvent event = new CropHarvestPrepareEvent(ctx, source, player,
                     draftTemp, resetStage, draftExtras, canceled);
             try {
                 ((CropHarvestPrepareHandler) entry.handler).handle(event);
                 committedState = draftState;
+                committedStage = ctx.getStage();
                 committedTemp = draftTemp;
                 resetStage = event.getResetStage();
                 committedExtras = event.getExtraDropStacks();
@@ -386,7 +396,7 @@ public final class CropEventRegistry implements CropScriptHooks.Handler {
             }
         }
 
-        crop.commitScriptState(committedState);
+        crop.commitScriptStateAndStage(committedState, committedStage);
         return new CropScriptHooks.HarvestPrepareResult(canceled, resetStage,
                 committedTemp.isEmpty() ? null : committedTemp, committedExtras);
     }
@@ -399,21 +409,23 @@ public final class CropEventRegistry implements CropScriptHooks.Handler {
         if (listeners.isEmpty()) return;
 
         CropInstanceState committedState = crop.snapshotScriptState();
+        int committedStage = crop.getGrowthStage();
         List<ItemStack> snapshotDrops = copyStacks(drops);
 
         for (ListenerEntry entry : listeners) {
             CropInstanceState draftState = committedState.copy();
-            CropContext ctx = new CropContext(crop, null, draftState);
+            CropContext ctx = new CropContext(crop, null, draftState, committedStage, true);
             CropHarvestedEvent event = new CropHarvestedEvent(ctx, source, player, snapshotDrops, resetStage);
             try {
                 ((CropHarvestedHandler) entry.handler).handle(event);
                 committedState = draftState;
+                committedStage = ctx.getStage();
             } catch (Throwable t) {
                 errorLimiter.report(entry.scope, "onHarvested", entry.origin, t);
             }
         }
 
-        crop.commitScriptState(committedState);
+        crop.commitScriptStateAndStage(committedState, committedStage);
     }
 
     @Override
@@ -435,7 +447,7 @@ public final class CropEventRegistry implements CropScriptHooks.Handler {
             CropInstanceState draftState = committedState.copy();
             CropModifierStore draftTemp = committedTemp.copy();
             NBTTagCompound draftSeedNbt = committedSeedNbt.copy();
-            CropContext ctx = new CropContext(crop, null, draftState);
+            CropContext ctx = new CropContext(crop, null, draftState, crop.getGrowthStage(), false);
             CropRemoveEvent event = new CropRemoveEvent(ctx, reason, player, draftTemp, draftSeedNbt);
             try {
                 ((CropRemoveHandler) entry.handler).handle(event);

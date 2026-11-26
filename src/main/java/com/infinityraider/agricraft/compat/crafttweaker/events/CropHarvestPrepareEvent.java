@@ -36,7 +36,7 @@ public final class CropHarvestPrepareEvent {
         this.crop = crop;
         this.source = source;
         this.player = player;
-        this.modifiers = new CropModifiers(tempModifiers);
+        this.modifiers = new CropModifiers(tempModifiers, false, null);
         this.resetStage = resetStage;
         this.extraDrops = extraDrops;
         this.canceled = canceled;

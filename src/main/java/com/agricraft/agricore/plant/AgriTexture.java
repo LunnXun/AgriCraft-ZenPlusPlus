@@ -13,6 +13,8 @@ import java.util.List;
  */
 public class AgriTexture {
 
+    public static final int MAX_PLANT_TEXTURES = 64;
+
     private AgriRenderType render_type = AgriRenderType.HASH;
     private String seed_texture = "minecraft:items/seeds_wheat";
 
@@ -52,6 +54,10 @@ public class AgriTexture {
         return plant_textures.length;
     }
 
+    public int getTextureCount() {
+        return plant_textures.length;
+    }
+
     public List<String> getAllTextures() {
         final List<String> tex = new ArrayList<>(plant_textures.length + 1);
         tex.addAll(Arrays.asList(plant_textures));
@@ -64,12 +70,34 @@ public class AgriTexture {
     }
 
     public String getPlantTexture(int stage) {
-        return this.plant_textures[stage % this.plant_textures.length];
+        return getPlantTextureByIndex(stage);
+    }
+
+    public String getPlantTextureByIndex(int index) {
+        if (this.plant_textures.length == 0) {
+            return "";
+        }
+        int clamped = Math.max(0, Math.min(index, this.plant_textures.length - 1));
+        return this.plant_textures[clamped];
+    }
+
+    public static int mapStageToTextureIndex(int stage, int totalStages, boolean mature, int textureCount) {
+        if (textureCount <= 1) {
+            return 0;
+        }
+        if (mature || totalStages <= 1 || stage >= totalStages - 1) {
+            return textureCount - 1;
+        }
+        if (stage <= 0) {
+            return 0;
+        }
+        int mapped = (int) Math.floor((double) stage * (textureCount - 1) / (totalStages - 1));
+        return Math.max(0, Math.min(textureCount - 1, mapped));
     }
 
     public boolean validate() {
-        if (render_type == null || plant_textures == null || plant_textures.length < 1 || plant_textures.length > 16) {
-            AgriCore.getCoreLogger().debug("Invalid AgriTexture! Expected a render type and 1 to 16 growth textures.");
+        if (render_type == null || plant_textures == null || plant_textures.length < 1 || plant_textures.length > MAX_PLANT_TEXTURES) {
+            AgriCore.getCoreLogger().debug("Invalid AgriTexture! Expected a render type and 1 to " + MAX_PLANT_TEXTURES + " growth textures.");
             return false;
         }
         if (!AgriCore.getValidator().isValidTexture(seed_texture)) {

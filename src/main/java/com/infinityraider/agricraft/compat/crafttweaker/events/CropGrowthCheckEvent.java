@@ -36,7 +36,7 @@ public final class CropGrowthCheckEvent {
         this.baseFertile = baseFertile;
         this.fertile = fertile;
         this.growthStep = growthStep;
-        this.modifiers = new CropModifiers(tempModifiers);
+        this.modifiers = new CropModifiers(tempModifiers, false, null);
         this.canceled = canceled;
     }
 

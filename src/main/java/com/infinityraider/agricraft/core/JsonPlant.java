@@ -6,6 +6,7 @@ package com.infinityraider.agricraft.core;
 import com.agricraft.agricore.core.AgriCore;
 import com.agricraft.agricore.plant.AgriPlant;
 import com.agricraft.agricore.plant.AgriProduct;
+import com.agricraft.agricore.plant.AgriTexture;
 import com.infinityraider.agricraft.api.v1.crop.IAgriCrop;
 import com.infinityraider.agricraft.api.v1.plant.IAgriPlant;
 import com.infinityraider.agricraft.api.v1.render.RenderMethod;
@@ -21,6 +22,7 @@ import com.infinityraider.agricraft.farming.cropstate.CropModifierStore;
 import com.infinityraider.agricraft.farming.growthrequirement.GrowthReqBuilder;
 import com.infinityraider.agricraft.init.AgriItems;
 import com.infinityraider.agricraft.reference.AgriNBT;
+import com.infinityraider.agricraft.reference.AgriProperties;
 import com.infinityraider.agricraft.reference.Constants;
 import com.infinityraider.agricraft.renderers.PlantRenderer;
 import com.infinityraider.infinitylib.render.tessellation.ITessellator;
@@ -151,6 +153,10 @@ public class JsonPlant implements IAgriPlant {
         return this.plant.getGrowthStages();
     }
 
+    public int getTextureCount() {
+        return this.plant.getTexture().getTextureCount();
+    }
+
     @Override
     public int getTier() {
         return this.plant.getTier();
@@ -242,7 +248,13 @@ public class JsonPlant implements IAgriPlant {
     @Override
     @SideOnly(Side.CLIENT)
     public ResourceLocation getPrimaryPlantTexture(int growthStage) {
-        return new ResourceLocation(plant.getTexture().getPlantTexture(growthStage));
+        int stages = getGrowthStages();
+        return getPrimaryPlantTextureByFrame(AgriTexture.mapStageToTextureIndex(
+                growthStage, stages, growthStage >= stages - 1, getTextureCount()));
+    }
+
+    public ResourceLocation getPrimaryPlantTextureByFrame(int frameIndex) {
+        return new ResourceLocation(plant.getTexture().getPlantTextureByIndex(frameIndex));
     }
 
     @Override
@@ -262,7 +274,11 @@ public class JsonPlant implements IAgriPlant {
         //The quads returned from this method are added to the tessellator,
         // however the plant renderer directly adds them to the tessellator, so an empty list is returned
         if (textureToIcon instanceof ITessellator) {
-            PlantRenderer.renderPlant((ITessellator) textureToIcon, this, growthStage);
+            int textureCount = getTextureCount();
+            Boolean visualMature = state != null && state.getUnlistedNames().contains(AgriProperties.CROP_MATURE)
+                    ? state.getValue(AgriProperties.CROP_MATURE) : null;
+            PlantRenderer.renderPlant((ITessellator) textureToIcon, this, growthStage, textureCount,
+                    visualMature != null ? visualMature : growthStage >= textureCount - 1);
         }
         return Collections.emptyList();
     }

@@ -28,9 +28,15 @@ public final class CropScriptHooks {
 
         boolean hasAnyRemoveListeners();
 
+        default PlantResult onPlant(TileEntityCrop crop, AgriSeed seed, CropPlantSource source,
+                            @Nullable EntityPlayer player, @Nullable ItemStack seedStack,
+                            @Nullable CropInstanceState initialState) {
+            return onPlant(crop, seed, source, player, seedStack, initialState, 0);
+        }
+
         PlantResult onPlant(TileEntityCrop crop, AgriSeed seed, CropPlantSource source,
                             @Nullable EntityPlayer player, @Nullable ItemStack seedStack,
-                            @Nullable CropInstanceState initialState);
+                            @Nullable CropInstanceState initialState, int initialStage);
 
         boolean onInteract(TileEntityCrop crop, EntityPlayer player, EnumHand hand, ItemStack heldItem);
 
@@ -58,10 +64,16 @@ public final class CropScriptHooks {
         private final boolean cancelled;
         @Nullable
         private final CropInstanceState committedState;
+        private final int committedStage;
 
         public PlantResult(boolean cancelled, @Nullable CropInstanceState committedState) {
+            this(cancelled, committedState, 0);
+        }
+
+        public PlantResult(boolean cancelled, @Nullable CropInstanceState committedState, int committedStage) {
             this.cancelled = cancelled;
             this.committedState = committedState;
+            this.committedStage = committedStage;
         }
 
         public boolean isCancelled() {
@@ -71,6 +83,10 @@ public final class CropScriptHooks {
         @Nullable
         public CropInstanceState getCommittedState() {
             return committedState;
+        }
+
+        public int getCommittedStage() {
+            return committedStage;
         }
     }
 
@@ -210,8 +226,8 @@ public final class CropScriptHooks {
         @Override
         public PlantResult onPlant(TileEntityCrop crop, AgriSeed seed, CropPlantSource source,
                                    @Nullable EntityPlayer player, @Nullable ItemStack seedStack,
-                                   @Nullable CropInstanceState initialState) {
-            return new PlantResult(false, initialState);
+                                   @Nullable CropInstanceState initialState, int initialStage) {
+            return new PlantResult(false, initialState, initialStage);
         }
 
         @Override

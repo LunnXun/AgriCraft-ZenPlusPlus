@@ -1,6 +1,8 @@
 package com.infinityraider.agricraft.renderers;
 
+import com.agricraft.agricore.plant.AgriTexture;
 import com.infinityraider.agricraft.api.v1.plant.IAgriPlant;
+import com.infinityraider.agricraft.core.JsonPlant;
 import com.infinityraider.agricraft.reference.Constants;
 import com.infinityraider.infinitylib.render.tessellation.ITessellator;
 import javax.annotation.Nonnull;
@@ -14,8 +16,21 @@ import net.minecraftforge.fml.relauncher.SideOnly;
 public abstract class PlantRenderer {
 
     public static void renderPlant(@Nonnull ITessellator tessellator, @Nonnull IAgriPlant plant, int growthStage) {
-        TextureAtlasSprite iconA = tessellator.getIcon(plant.getPrimaryPlantTexture(growthStage));
-        TextureAtlasSprite iconB = tessellator.getIcon(plant.getSecondaryPlantTexture(growthStage));
+        int stages = plant.getGrowthStages();
+        boolean mature = growthStage >= stages - 1;
+        if (plant instanceof JsonPlant) {
+            int frames = ((JsonPlant) plant).getTextureCount();
+            renderPlant(tessellator, plant, AgriTexture.mapStageToTextureIndex(growthStage, stages, mature, frames), frames, mature);
+        } else {
+            renderPlant(tessellator, plant, growthStage, stages, mature);
+        }
+    }
+
+    public static void renderPlant(@Nonnull ITessellator tessellator, @Nonnull IAgriPlant plant,
+                                   int renderStage, int totalRenderStages, boolean mature) {
+        TextureAtlasSprite iconA = tessellator.getIcon(plant instanceof JsonPlant
+                ? ((JsonPlant) plant).getPrimaryPlantTextureByFrame(renderStage) : plant.getPrimaryPlantTexture(renderStage));
+        TextureAtlasSprite iconB = tessellator.getIcon(plant.getSecondaryPlantTexture(renderStage));
 
         if (iconA == null) {
             iconB = Minecraft.getMinecraft().getTextureMapBlocks().getMissingSprite();
@@ -34,7 +49,7 @@ public abstract class PlantRenderer {
                     renderHashTagPattern(tessellator, iconA, 0);
                     break;
                 case STEM:
-                    renderStemPlant(tessellator, iconA, iconB, growthStage);
+                    renderStemPlant(tessellator, iconA, iconB, renderStage, totalRenderStages, mature);
                     break;
                 case TALL_CROSSED:
                     renderCrossPattern(tessellator, iconA, 0);
@@ -74,11 +89,18 @@ public abstract class PlantRenderer {
         tessellator.popMatrix();
     }
 
-    private static void renderStemPlant(ITessellator tessellator, TextureAtlasSprite vineIcon, TextureAtlasSprite fruitIcon, int stage) {
-        int translation = stage >= 6 ? 0 : 5 - stage;
+    public static int computeStemRenderStage(int renderStage, int totalRenderStages, boolean mature) {
+        return mature ? Constants.MATURE : Math.min(Constants.MATURE - 1,
+                AgriTexture.mapStageToTextureIndex(renderStage, Math.max(1, totalRenderStages), false, Constants.MATURE + 1));
+    }
+
+    private static void renderStemPlant(ITessellator tessellator, TextureAtlasSprite vineIcon, TextureAtlasSprite fruitIcon,
+                                        int renderStage, int totalRenderStages, boolean mature) {
+        int stemStage = computeStemRenderStage(renderStage, totalRenderStages, mature);
+        int translation = stemStage >= 6 ? 0 : 5 - stemStage;
         tessellator.pushMatrix();
         tessellator.translate(0, -Constants.UNIT * 2 * translation, 0);
-        if (stage >= Constants.MATURE) {
+        if (mature) {
             //render the vines
             renderStemPattern(tessellator, vineIcon);
             //render the block

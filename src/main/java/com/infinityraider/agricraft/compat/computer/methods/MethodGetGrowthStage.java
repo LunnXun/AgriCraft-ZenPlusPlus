@@ -13,8 +13,11 @@ public class MethodGetGrowthStage extends MethodBaseCrop {
         if (!crop.hasSeed()) {
             return new Object[]{0.0};
         }
-        int lastStage = crop.getSeed().getPlant().getGrowthStages() - 1;
-        double growthStage = lastStage <= 0 ? 100.0 : 100.0 * crop.getGrowthStage() / lastStage;
+        if (crop.isMature()) {
+            return new Object[]{100.0};
+        }
+        int lastStage = crop.getEffectiveGrowthStages() - 1;
+        double growthStage = lastStage <= 0 ? 100.0 : Math.min(100.0, 100.0 * crop.getGrowthStage() / lastStage);
         return new Object[]{growthStage};
     }
 }

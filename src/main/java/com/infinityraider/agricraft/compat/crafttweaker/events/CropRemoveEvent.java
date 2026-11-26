@@ -31,7 +31,7 @@ public final class CropRemoveEvent {
         this.crop = crop;
         this.reason = reason;
         this.player = player;
-        this.modifiers = new CropModifiers(tempModifiers);
+        this.modifiers = new CropModifiers(tempModifiers, false, null);
         this.seedDropExtraNbt = seedDropExtraNbt;
     }
 

@@ -19,6 +19,7 @@ final class PlantData {
     AgriString description;
     double growthChance;
     double growthBonus;
+    Integer growthStages;
     boolean bonemeal;
     int tier;
     boolean weedable;
@@ -77,6 +78,7 @@ final class PlantData {
         data.description = new AgriString(source.getDescription());
         data.growthChance = source.getGrowthChance();
         data.growthBonus = source.getGrowthBonus();
+        data.growthStages = source.getRawGrowthStages();
         data.bonemeal = source.canBonemeal();
         data.tier = source.getTier();
         data.weedable = source.isWeedable();
@@ -117,6 +119,7 @@ final class PlantData {
         copy.description = new AgriString(description);
         copy.growthChance = growthChance;
         copy.growthBonus = growthBonus;
+        copy.growthStages = growthStages;
         copy.bonemeal = bonemeal;
         copy.tier = tier;
         copy.weedable = weedable;
@@ -150,7 +153,7 @@ final class PlantData {
     AgriPlant toPlant() {
         return new AgriPlant(
                 id, plantName, seedName, new ArrayList<>(seedItems), new AgriString(description),
-                bonemeal, tier, growthChance, growthBonus, weedable, aggressive,
+                bonemeal, tier, growthChance, growthBonus, growthStages, weedable, aggressive,
                 spreadChance, spawnChance, grassDropChance, seedDropChance, seedDropBonus,
                 new AgriProductList(copyProducts(products.getAll())),
                 new AgriRequirement(requirement.getSoilIds(), copyConditions(requirement.getConditions()),

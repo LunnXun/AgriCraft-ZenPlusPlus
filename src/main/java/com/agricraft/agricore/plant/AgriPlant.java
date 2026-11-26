@@ -16,6 +16,9 @@ import java.util.Random;
  */
 public class AgriPlant implements AgriSerializable {
 
+    public static final int MIN_GROWTH_STAGES = 1;
+    public static final int MAX_GROWTH_STAGES = 64;
+
     private String path;
     
     private final boolean enabled;
@@ -28,6 +31,7 @@ public class AgriPlant implements AgriSerializable {
 
     private final double growth_chance;
     private final double growth_bonus;
+    private final Integer growth_stages;
     private final boolean bonemeal;
     private final int tier;
 
@@ -55,6 +59,7 @@ public class AgriPlant implements AgriSerializable {
         this.tier = 1;
         this.growth_chance = 0.9;
         this.growth_bonus = 0.025;
+        this.growth_stages = null;
         this.weedable = false;
         this.aggressive = false;
         this.spread_chance = 0.1;
@@ -68,6 +73,10 @@ public class AgriPlant implements AgriSerializable {
     }
 
     public AgriPlant(String id, String plant_name, String seed_name, List<AgriStack> seed_items, AgriString description, boolean bonemeal, int tier, double growth_chance, double growth_bonus, boolean weedable, boolean agressive, double spread_chance, double spawn_chance, double grass_drop_chance, double seed_drop_chance, double seed_drop_bonus, AgriProductList products, AgriRequirement requirement, AgriTexture texture, String path, boolean enabled) {
+        this(id, plant_name, seed_name, seed_items, description, bonemeal, tier, growth_chance, growth_bonus, null, weedable, agressive, spread_chance, spawn_chance, grass_drop_chance, seed_drop_chance, seed_drop_bonus, products, requirement, texture, path, enabled);
+    }
+
+    public AgriPlant(String id, String plant_name, String seed_name, List<AgriStack> seed_items, AgriString description, boolean bonemeal, int tier, double growth_chance, double growth_bonus, Integer growth_stages, boolean weedable, boolean agressive, double spread_chance, double spawn_chance, double grass_drop_chance, double seed_drop_chance, double seed_drop_bonus, AgriProductList products, AgriRequirement requirement, AgriTexture texture, String path, boolean enabled) {
         this.enabled = enabled;
         this.path = path;
         this.id = id;
@@ -79,6 +88,7 @@ public class AgriPlant implements AgriSerializable {
         this.tier = tier;
         this.growth_chance = growth_chance;
         this.growth_bonus = growth_bonus;
+        this.growth_stages = growth_stages;
         this.weedable = weedable;
         this.aggressive = agressive;
         this.spread_chance = spread_chance;
@@ -116,7 +126,11 @@ public class AgriPlant implements AgriSerializable {
     }
 
     public int getGrowthStages() {
-        return texture.getGrowthStages();
+        return growth_stages != null ? growth_stages : texture.getGrowthStages();
+    }
+
+    public Integer getRawGrowthStages() {
+        return growth_stages;
     }
 
     public AgriString getDescription() {
@@ -191,6 +205,9 @@ public class AgriPlant implements AgriSerializable {
             return false;
         } else if (!this.texture.validate()) {
             AgriCore.getCoreLogger().debug("Invalid Plant: {0}! Invalid Texture!", id);
+            return false;
+        } else if (this.growth_stages != null && (this.growth_stages < MIN_GROWTH_STAGES || this.growth_stages > MAX_GROWTH_STAGES)) {
+            AgriCore.getCoreLogger().debug("Invalid Plant: {0}! Growth stages must be between " + MIN_GROWTH_STAGES + " and " + MAX_GROWTH_STAGES + "!", id);
             return false;
         }
         this.seed_items.removeIf(s -> !s.validate());

@@ -33,6 +33,7 @@ final class PlantPatch {
     String description;
     Double growthChance;
     Double growthBonus;
+    Integer growthStages;
     Boolean bonemeal;
     Integer tier;
     Boolean weedable;
@@ -65,6 +66,7 @@ final class PlantPatch {
         data.description = new AgriString(description == null ? data.description.getDefaultText() : description, localized);
         if (growthChance != null) data.growthChance = growthChance;
         if (growthBonus != null) data.growthBonus = growthBonus;
+        if (growthStages != null) data.growthStages = growthStages;
         if (bonemeal != null) data.bonemeal = bonemeal;
         if (tier != null) data.tier = tier;
         if (weedable != null) data.weedable = weedable;

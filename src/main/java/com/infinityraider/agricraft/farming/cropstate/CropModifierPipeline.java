@@ -12,8 +12,16 @@ import javax.annotation.Nullable;
 public final class CropModifierPipeline {
     public static final int MAX_HARVEST_TRIALS = 64;
     public static final int MAX_PRODUCT_AMOUNT = 256;
+    public static final int MIN_GROWTH_STAGES = CropStageMath.MIN_STAGES;
+    public static final int MAX_GROWTH_STAGES = CropStageMath.MAX_STAGES;
 
     private CropModifierPipeline() {
+    }
+
+    public static int evaluateGrowthStages(int baseStages, @Nullable CropModifierStore persistent) {
+        double raw = evaluateScalar(baseStages, CropModifierTarget.GROWTH_STAGES,
+                CropModifierStore.SCALAR_QUALIFIER, persistent, null);
+        return clampIntFloor(raw, MIN_GROWTH_STAGES, MAX_GROWTH_STAGES);
     }
 
     public static double evaluateChance(double base, CropModifierTarget target,

@@ -4,6 +4,7 @@ import com.infinityraider.agricraft.farming.cropstate.CropModifierOp;
 import com.infinityraider.agricraft.farming.cropstate.CropModifierStore;
 import com.infinityraider.agricraft.farming.cropstate.CropModifierTarget;
 import crafttweaker.annotations.ZenRegister;
+import javax.annotation.Nullable;
 import stanhebben.zenscript.annotations.ZenClass;
 import stanhebben.zenscript.annotations.ZenGetter;
 import stanhebben.zenscript.annotations.ZenMethod;
@@ -12,9 +13,56 @@ import stanhebben.zenscript.annotations.ZenMethod;
 @ZenClass("mods.agricraft.crop.CropModifiers")
 public final class CropModifiers {
     private final CropModifierStore store;
+    private final boolean allowGrowthStages;
+    @Nullable
+    private final Runnable onStageModifierChanged;
 
     public CropModifiers(CropModifierStore store) {
+        this(store, true, null);
+    }
+
+    public CropModifiers(CropModifierStore store, boolean allowGrowthStages, @Nullable Runnable onStageModifierChanged) {
         this.store = store;
+        this.allowGrowthStages = allowGrowthStages;
+        this.onStageModifierChanged = onStageModifierChanged;
+    }
+
+    @ZenMethod
+    public void setGrowthStages(String name, String op, double value) {
+        setGrowthStages(name, op, value, 0);
+    }
+
+    @ZenMethod
+    public void setGrowthStages(String name, String op, double value, int priority) {
+        requireGrowthStagesAllowed();
+        store.put(CropModifierTarget.GROWTH_STAGES, CropModifierStore.SCALAR_QUALIFIER,
+                name, CropModifierOp.parse(op), value, priority);
+        stageModifierChanged();
+    }
+
+    @ZenMethod
+    public boolean removeGrowthStages(String name) {
+        requireGrowthStagesAllowed();
+        boolean removed = store.remove(CropModifierTarget.GROWTH_STAGES, CropModifierStore.SCALAR_QUALIFIER, name);
+        stageModifierChanged();
+        return removed;
+    }
+
+    @ZenMethod
+    public boolean hasGrowthStages(String name) {
+        return store.has(CropModifierTarget.GROWTH_STAGES, CropModifierStore.SCALAR_QUALIFIER, name);
+    }
+
+    private void requireGrowthStagesAllowed() {
+        if (!allowGrowthStages) {
+            throw new IllegalStateException("Growth stage modifiers can only be used on persistent event.crop.modifiers, not temporary event.modifiers");
+        }
+    }
+
+    private void stageModifierChanged() {
+        if (allowGrowthStages && onStageModifierChanged != null) {
+            onStageModifierChanged.run();
+        }
     }
 
     @ZenMethod
@@ -166,12 +214,17 @@ public final class CropModifiers {
 
     @ZenMethod
     public boolean remove(String name) {
-        return store.removeAllByName(name);
+        boolean removedGrowthStages = hasGrowthStages(name);
+        boolean removed = store.removeAllByName(name);
+        if (removedGrowthStages) stageModifierChanged();
+        return removed;
     }
 
     @ZenMethod
     public void clear() {
+        boolean hadGrowthStages = store.hasAnyForTarget(CropModifierTarget.GROWTH_STAGES);
         store.clear();
+        if (hadGrowthStages) stageModifierChanged();
     }
 
     @ZenGetter("empty")

@@ -97,6 +97,11 @@ public final class PlantScriptRegistry {
     private void validate(AgriPlant plant, PlantPatch patch) {
         if (!plant.isEnabled()) return;
         if (plant.getTier() < 0) throw new IllegalArgumentException("Tier must be non-negative");
+        int stages = plant.getGrowthStages();
+        if (stages < AgriPlant.MIN_GROWTH_STAGES || stages > AgriPlant.MAX_GROWTH_STAGES) {
+            throw new IllegalArgumentException("Growth stages must be between "
+                    + AgriPlant.MIN_GROWTH_STAGES + " and " + AgriPlant.MAX_GROWTH_STAGES);
+        }
         double[] chances = {plant.getGrowthChance(), plant.getGrowthBonus(), plant.getSpreadChance(),
                 plant.getSpawnChance(), plant.getGrassDropChance(), plant.getSeedDropChance(), plant.getSeedDropBonus()};
         for (double chance : chances) {

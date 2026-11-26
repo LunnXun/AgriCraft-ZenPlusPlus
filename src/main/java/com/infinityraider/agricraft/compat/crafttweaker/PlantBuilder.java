@@ -275,6 +275,17 @@ public final class PlantBuilder {
     @ZenMethod public PlantBuilder maxLight(int value) { if (open()) patch.maxLight = value; return this; }
     @ZenMethod public PlantBuilder growthChance(double value) { if (validChance(value)) patch.growthChance = value; return this; }
     @ZenMethod public PlantBuilder growthBonus(double value) { if (validChance(value)) patch.growthBonus = value; return this; }
+
+    @ZenMethod
+    public PlantBuilder growthStages(int stages) {
+        if (!open()) return this;
+        if (stages < AgriPlant.MIN_GROWTH_STAGES || stages > AgriPlant.MAX_GROWTH_STAGES) {
+            invalid("Growth stages must be between " + AgriPlant.MIN_GROWTH_STAGES + " and " + AgriPlant.MAX_GROWTH_STAGES);
+        } else {
+            patch.growthStages = stages;
+        }
+        return this;
+    }
     @ZenMethod public PlantBuilder bonemeal(boolean value) { if (open()) patch.bonemeal = value; return this; }
     @ZenMethod public PlantBuilder tier(int value) { if (open()) patch.tier = value; return this; }
     @ZenMethod public PlantBuilder weedable(boolean value) { if (open()) patch.weedable = value; return this; }
@@ -360,8 +371,8 @@ public final class PlantBuilder {
     @ZenMethod
     public PlantBuilder plantTextures(String... textures) {
         if (!open()) return this;
-        if (textures == null || textures.length < 1 || textures.length > 16) {
-            invalid("Expected 1 to 16 plant textures");
+        if (textures == null || textures.length < 1 || textures.length > AgriTexture.MAX_PLANT_TEXTURES) {
+            invalid("Expected 1 to " + AgriTexture.MAX_PLANT_TEXTURES + " plant textures");
             return this;
         }
         for (String texture : textures) if (!validTexture(texture)) return this;

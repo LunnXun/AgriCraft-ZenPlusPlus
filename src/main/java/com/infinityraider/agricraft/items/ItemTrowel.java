@@ -13,6 +13,7 @@ import com.infinityraider.agricraft.farming.cropstate.CropInstanceState;
 import com.infinityraider.agricraft.farming.cropstate.CropPlantSource;
 import com.infinityraider.agricraft.farming.cropstate.CropRemoveReason;
 import com.infinityraider.agricraft.farming.cropstate.CropScriptHooks;
+import com.infinityraider.agricraft.farming.cropstate.CropStageMath;
 import com.infinityraider.agricraft.init.AgriBlocks;
 import com.infinityraider.agricraft.items.tabs.AgriTabs;
 import com.infinityraider.agricraft.reference.AgriCraftConfig;
@@ -122,6 +123,11 @@ public class ItemTrowel extends ItemBase implements IAgriTrowelItem, IItemWithMo
                     }
                     if (keep && tile.hasScriptState()) {
                         preservedState = tile.snapshotScriptState();
+                        if (trowelDebuff > 0) {
+                            int base = tile.getBaseGrowthStages();
+                            int effective = tile.getEffectiveGrowthStages();
+                            preservedState.applyStage(CropStageMath.setExplicitStage(base, effective, growthstage), base, effective);
+                        }
                     }
                 }
                 crop.setSeed(null);
@@ -154,12 +160,12 @@ public class ItemTrowel extends ItemBase implements IAgriTrowelItem, IItemWithMo
                         carriedState = loaded;
                     }
                 }
+                final int growthstage = trowelTag.getInteger(AgriNBT.LEVEL);
                 MethodResult plantResult = (crop instanceof TileEntityCrop)
-                        ? ((TileEntityCrop) crop).onApplySeeds(trowel_seed.get(), player, CropPlantSource.TROWEL, stack, carriedState)
+                        ? ((TileEntityCrop) crop).onApplySeeds(trowel_seed.get(), player, CropPlantSource.TROWEL, stack, carriedState, growthstage)
                         : crop.onApplySeeds(trowel_seed.get(), player);
                 if (plantResult == MethodResult.SUCCESS) {
-                    final int growthstage = trowelTag.getInteger(AgriNBT.LEVEL);
-                    crop.setGrowthStage(growthstage);
+                    if (!(crop instanceof TileEntityCrop)) crop.setGrowthStage(growthstage);
                     stack.setTagCompound(new NBTTagCompound());
                     stack.setItemDamage(0);
                     return EnumActionResult.SUCCESS;

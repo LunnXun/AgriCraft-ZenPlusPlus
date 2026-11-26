@@ -575,7 +575,8 @@ public class BlockCrop extends BlockTileCustomRenderedBase<TileEntityCrop> imple
         Optional<TileEntityCrop> tile = getCropTile(world, pos);
         return ((IExtendedBlockState) state)
                 .withProperty(AgriProperties.CROP_PLANT, tile.map(TileEntityCrop::getSeed).map(s -> s.getPlant()).orElse(null))
-                .withProperty(AgriProperties.GROWTH_STAGE, tile.map(TileEntityCrop::getGrowthStage).orElse(0))
+                .withProperty(AgriProperties.GROWTH_STAGE, tile.map(TileEntityCrop::getMappedRenderStage).orElse(0))
+                .withProperty(AgriProperties.CROP_MATURE, tile.map(TileEntityCrop::isVisuallyMature).orElse(false))
                 .withProperty(AgriProperties.CROSS_CROP, tile.map(TileEntityCrop::isCrossCrop).orElse(false));
     }
 
@@ -584,6 +585,7 @@ public class BlockCrop extends BlockTileCustomRenderedBase<TileEntityCrop> imple
         return new IUnlistedProperty[]{
             AgriProperties.CROP_PLANT,
             AgriProperties.GROWTH_STAGE,
+            AgriProperties.CROP_MATURE,
             AgriProperties.CROSS_CROP
         };
     }

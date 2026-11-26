@@ -1,12 +1,18 @@
 package com.infinityraider.agricraft.compat.crafttweaker.crop;
 
 import com.agricraft.agricore.plant.AgriStack;
+import com.agricraft.agricore.plant.AgriTexture;
+import com.infinityraider.agricraft.api.v1.plant.IAgriPlant;
 import com.infinityraider.agricraft.api.v1.seed.AgriSeed;
 import com.infinityraider.agricraft.api.v1.soil.IAgriSoil;
 import com.infinityraider.agricraft.api.v1.util.FuzzyStack;
 import com.infinityraider.agricraft.compat.crafttweaker.CraftTweakerAdapters;
 import com.infinityraider.agricraft.compat.crafttweaker.PlantStack;
+import com.infinityraider.agricraft.core.JsonPlant;
 import com.infinityraider.agricraft.farming.cropstate.CropInstanceState;
+import com.infinityraider.agricraft.farming.cropstate.CropModifierPipeline;
+import com.infinityraider.agricraft.farming.cropstate.CropStageMath;
+import com.infinityraider.agricraft.reference.AgriNBT;
 import com.infinityraider.agricraft.tiles.TileEntityCrop;
 import crafttweaker.annotations.ZenRegister;
 import crafttweaker.api.data.IData;
@@ -44,13 +50,24 @@ public final class CropContext {
     private final CropData dataView;
     private final CropModifiers modifiersView;
     private final CropTooltips tooltipsView;
+    private final boolean allowStageEdit;
+    private int stage;
+    private int previousEffectiveStages;
 
     public CropContext(TileEntityCrop crop, @Nullable AgriSeed overrideSeed, CropInstanceState draftState) {
+        this(crop, overrideSeed, draftState, crop.getGrowthStage(), true);
+    }
+
+    public CropContext(TileEntityCrop crop, @Nullable AgriSeed overrideSeed, CropInstanceState draftState,
+                       int initialStage, boolean allowStageEdit) {
         this.crop = crop;
         this.effectiveSeed = overrideSeed != null ? overrideSeed : crop.getSeed();
         this.state = draftState;
+        this.allowStageEdit = allowStageEdit;
+        this.previousEffectiveStages = getGrowthStages();
+        this.stage = effectiveSeed == null ? 0 : Math.max(0, Math.min(getMaxStage(), initialStage));
         this.dataView = new CropData(draftState.getCustomData());
-        this.modifiersView = new CropModifiers(draftState.getModifiers());
+        this.modifiersView = new CropModifiers(draftState.getModifiers(), true, this::reconcileStages);
         this.tooltipsView = new CropTooltips(draftState);
     }
 
@@ -117,23 +134,80 @@ public final class CropContext {
 
     @ZenGetter("stage")
     public int getStage() {
-        return crop.getGrowthStage();
+        return stage;
     }
 
     @ZenGetter("growthStages")
     public int getGrowthStages() {
+        return effectiveSeed == null ? 0 : CropModifierPipeline.evaluateGrowthStages(getBaseGrowthStages(), state.getModifiers());
+    }
+
+    @ZenGetter("baseGrowthStages")
+    public int getBaseGrowthStages() {
         return effectiveSeed == null ? 0 : effectiveSeed.getPlant().getGrowthStages();
     }
 
     @ZenGetter("maxStage")
     public int getMaxStage() {
-        int stages = getGrowthStages();
-        return stages <= 0 ? 0 : stages - 1;
+        return Math.max(0, getGrowthStages() - 1);
     }
 
     @ZenGetter("mature")
     public boolean isMature() {
-        return effectiveSeed != null && crop.getGrowthStage() + 1 >= effectiveSeed.getPlant().getGrowthStages();
+        return effectiveSeed != null && (isMatureLocked() || stage >= getMaxStage());
+    }
+
+    @ZenGetter("matureLocked")
+    public boolean isMatureLocked() {
+        return state.isMatureLocked();
+    }
+
+    @ZenGetter("textureCount")
+    public int getTextureCount() {
+        if (effectiveSeed == null) return 0;
+        IAgriPlant plant = effectiveSeed.getPlant();
+        return plant instanceof JsonPlant ? ((JsonPlant) plant).getTextureCount() : plant.getGrowthStages();
+    }
+
+    @ZenGetter("renderStage")
+    public int getRenderStage() {
+        int count = getTextureCount();
+        int override = state.getRenderStageOverride();
+        return override >= 0 ? Math.min(override, Math.max(0, count - 1))
+                : AgriTexture.mapStageToTextureIndex(stage, getGrowthStages(), isMature(), count);
+    }
+
+    @ZenMethod
+    public void setStage(int stage) {
+        if (!allowStageEdit || effectiveSeed == null) return;
+        int base = getBaseGrowthStages();
+        int effective = getGrowthStages();
+        applyStage(CropStageMath.setExplicitStage(base, effective, stage), base, effective);
+    }
+
+    @ZenMethod
+    public void setRenderStage(int frame) {
+        if (!allowStageEdit || effectiveSeed == null) return;
+        state.setRenderStageOverride(Math.max(0, Math.min(frame, getTextureCount() - 1)));
+    }
+
+    @ZenMethod
+    public void clearRenderStage() {
+        if (allowStageEdit) state.clearRenderStageOverride();
+    }
+
+    private void reconcileStages() {
+        if (effectiveSeed == null) return;
+        int base = getBaseGrowthStages();
+        int effective = getGrowthStages();
+        applyStage(CropStageMath.reconcile(base, previousEffectiveStages, effective, stage,
+                state.getCanonicalStep(), state.isMatureLocked()), base, effective);
+    }
+
+    private void applyStage(CropStageMath.StageSnapshot snapshot, int base, int effective) {
+        stage = snapshot.getStage();
+        state.applyStage(snapshot, base, effective);
+        previousEffectiveStages = effective;
     }
 
     @ZenGetter("fertile")
@@ -155,9 +229,11 @@ public final class CropContext {
     public IData getTileNbt() {
         NBTTagCompound snapshot = new NBTTagCompound();
         crop.writeToNBT(snapshot);
+        snapshot.setInteger(AgriNBT.META, stage);
         snapshot.removeTag(CropInstanceState.NBT_CUSTOM_DATA);
         snapshot.removeTag(CropInstanceState.NBT_MODIFIERS);
         snapshot.removeTag(CropInstanceState.NBT_TOOLTIPS);
+        snapshot.removeTag(CropInstanceState.NBT_STAGE);
         state.writeFullNBT(snapshot);
         return CraftTweakerAdapters.toImmutableIData(snapshot);
     }

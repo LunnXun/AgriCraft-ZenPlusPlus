@@ -1,9 +1,11 @@
 package com.infinityraider.agricraft.gui.journal;
 
 import com.agricraft.agricore.core.AgriCore;
+import com.agricraft.agricore.plant.AgriTexture;
 import com.infinityraider.agricraft.api.v1.AgriApi;
 import com.infinityraider.agricraft.api.v1.mutation.IAgriMutation;
 import com.infinityraider.agricraft.api.v1.plant.IAgriPlant;
+import com.infinityraider.agricraft.core.JsonPlant;
 import com.infinityraider.agricraft.gui.component.BasicComponents;
 import com.infinityraider.agricraft.gui.component.GuiComponent;
 import java.util.ArrayList;
@@ -282,14 +284,17 @@ public class JournalPageSeed implements JournalPage {
     }
 
     private void addGrowthStageIcons(List<GuiComponent> components) {
-        int stages = plant.getGrowthStages();
-        int size = stages > 8 ? 8 : 16;
-        int rowSpacing = stages > 8 ? 12 : 24;
+        int textureCount = plant instanceof JsonPlant ? ((JsonPlant) plant).getTextureCount() : plant.getGrowthStages();
+        int displayCount = Math.min(Math.max(1, textureCount), 16);
+        int size = displayCount > 8 ? 8 : 16;
+        int rowSpacing = displayCount > 8 ? 12 : 24;
         int inset = (16 - size) / 2;
-        for (int i = 0; i < stages; i++) {
+        for (int i = 0; i < displayCount; i++) {
             int x = 30 + 24 * (i % 4) + inset;
             int y = 129 + rowSpacing * (i / 4) + inset;
-            ResourceLocation texture = plant.getPrimaryPlantTexture(i);
+            int frame = AgriTexture.mapStageToTextureIndex(i, displayCount, i == displayCount - 1, textureCount);
+            ResourceLocation texture = plant instanceof JsonPlant ? ((JsonPlant) plant).getPrimaryPlantTextureByFrame(frame)
+                    : plant.getPrimaryPlantTexture(frame);
             ResourceLocation loc = new ResourceLocation(texture.getNamespace(), "textures/" + texture.getPath() + ".png");
             components.add(BasicComponents.getIconComponent(loc, x, y, size, size));
         }

@@ -47,6 +47,7 @@ import net.minecraft.init.Blocks;
 import net.minecraft.init.Bootstrap;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.profiler.Profiler;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
@@ -117,10 +118,25 @@ class CropEventsZenTest {
                         + "    event.modifiers.setHarvestTrials(\"global_extra\", \"ADD\", 1.0);\n"
                         + "});\n"
                         + "Plants.modify(\"example:zen_events\")\n"
+                        + "    .growthStages(12)\n"
                         + "    .keepDataOnTrowel(true)\n"
                         + "    .onPlant(function(event) {\n"
                         + "        event.crop.data.setString(\"origin\", event.source);\n"
                         + "        event.crop.tooltips.set(\"status\", \"Zen Active\");\n"
+                        + "        event.crop.data.setInt(\"base_stages\", event.crop.baseGrowthStages);\n"
+                        + "        event.crop.data.setInt(\"textures\", event.crop.textureCount);\n"
+                        + "        event.crop.modifiers.setGrowthStages(\"penalty\", \"ADD\", 4.0, 2);\n"
+                        + "        event.crop.data.setInt(\"penalty_stages\", event.crop.growthStages);\n"
+                        + "        event.crop.setStage(event.crop.maxStage);\n"
+                        + "        event.crop.data.setBool(\"mature\", event.crop.mature);\n"
+                        + "        event.crop.data.setBool(\"locked\", event.crop.matureLocked);\n"
+                        + "        event.crop.setRenderStage(3);\n"
+                        + "        event.crop.data.setInt(\"override_frame\", event.crop.renderStage);\n"
+                        + "        event.crop.modifiers.removeGrowthStages(\"penalty\");\n"
+                        + "        event.crop.clearRenderStage();\n"
+                        + "        event.crop.data.setInt(\"auto_frame\", event.crop.renderStage);\n"
+                        + "        event.crop.data.setInt(\"restored_stage\", event.crop.stage);\n"
+                        + "        event.crop.setStage(1);\n"
                         + "    })\n"
                         + "    .onGrowthCheck(function(event) {\n"
                         + "        event.modifiers.setGrowthChance(\"fast\", \"SET\", 1.0);\n"
@@ -163,13 +179,26 @@ class CropEventsZenTest {
                 crop.onApplySeeds(new AgriSeed(plant, new PlantStats(1, 1, 1, true)), null));
         assertEquals("AUTOMATED", crop.snapshotScriptState().getCustomData().getString("origin"));
         assertEquals("Zen Active", crop.snapshotScriptState().getTooltips().get("status"));
+        NBTTagCompound data = crop.snapshotScriptState().getCustomData();
+        assertEquals(12, data.getInteger("base_stages"));
+        assertEquals(8, data.getInteger("textures"));
+        assertEquals(16, data.getInteger("penalty_stages"));
+        assertTrue(data.getBoolean("mature"));
+        assertTrue(data.getBoolean("locked"));
+        assertEquals(3, data.getInteger("override_frame"));
+        assertEquals(7, data.getInteger("auto_frame"));
+        assertEquals(11, data.getInteger("restored_stage"));
+        assertEquals(1, crop.getGrowthStage());
+        assertFalse(crop.isMature());
+        assertFalse(crop.snapshotScriptState().isMatureLocked());
+        assertEquals(-1, crop.snapshotScriptState().getRenderStageOverride());
 
         // Growth check advances by growthStep = 2
         crop.onGrowthTick();
-        assertEquals(2, crop.getGrowthStage());
+        assertEquals(3, crop.getGrowthStage());
 
         // Harvest with Global (+1 trial -> 2 trials) + Plant (unlock secret 0 -> 1.0, resetStage = 2)
-        crop.setGrowthStage(7);
+        crop.setGrowthStage(11);
         List<ItemStack> drops = new ArrayList<>();
         crop.onHarvest(drops::add, null);
 
