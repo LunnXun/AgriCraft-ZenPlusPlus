@@ -4,9 +4,11 @@ package com.agricraft.agricore.plant;
 
 import com.agricraft.agricore.core.AgriCore;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
 /**
  *
@@ -39,6 +41,19 @@ public class AgriProductList {
     }
 
     public boolean validate() {
+        Set<String> ids = new HashSet<>();
+        for (AgriProduct product : this.products) {
+            if (product.getId() != null) {
+                if (!AgriProduct.isValidId(product.getId())) {
+                    AgriCore.getCoreLogger().info("Invalid List: Invalid Product Id: {0}!", product.getId());
+                    return false;
+                }
+                if (!ids.add(product.getId())) {
+                    AgriCore.getCoreLogger().info("Invalid List: Duplicate Product Id: {0}!", product.getId());
+                    return false;
+                }
+            }
+        }
         Iterator<AgriProduct> iter = this.products.iterator();
         while (iter.hasNext()) {
             AgriProduct product = iter.next();

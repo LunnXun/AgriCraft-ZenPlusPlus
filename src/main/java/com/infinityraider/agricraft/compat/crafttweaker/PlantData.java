@@ -57,7 +57,7 @@ final class PlantData {
 
     static AgriProduct copyProduct(AgriProduct product) {
         return new AgriProduct(copyStack(product), product.getMin(), product.getMax(),
-                product.getChance(), product.isRequired());
+                product.getChance(), product.isRequired(), product.getId());
     }
 
     static AgriCondition copyCondition(AgriCondition condition) {

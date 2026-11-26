@@ -5,6 +5,7 @@ package com.infinityraider.agricraft.core;
 
 import com.agricraft.agricore.core.AgriCore;
 import com.agricraft.agricore.plant.AgriPlant;
+import com.agricraft.agricore.plant.AgriProduct;
 import com.infinityraider.agricraft.api.v1.crop.IAgriCrop;
 import com.infinityraider.agricraft.api.v1.plant.IAgriPlant;
 import com.infinityraider.agricraft.api.v1.render.RenderMethod;
@@ -155,11 +156,20 @@ public class JsonPlant implements IAgriPlant {
 
     @Override
     public void getPossibleProducts(Consumer<ItemStack> products) {
-        this.plant.getProducts().getAll().stream()
-                .map(p -> p.toStack(FuzzyStack.class))
-                .filter(Optional::isPresent)
-                .map(p -> p.get().toStack())
-                .forEach(products);
+        List<AgriProduct> all = this.plant.getProducts().getAll();
+        emitPossibleProducts(all, products, true);
+        emitPossibleProducts(all, products, false);
+    }
+
+    private static void emitPossibleProducts(List<AgriProduct> all, Consumer<ItemStack> products, boolean positiveChance) {
+        for (AgriProduct product : all) {
+            if ((product.getChance() > 0.0) != positiveChance) {
+                continue;
+            }
+            product.toStack(FuzzyStack.class)
+                    .map(FuzzyStack::toStack)
+                    .ifPresent(products);
+        }
     }
 
     @Override

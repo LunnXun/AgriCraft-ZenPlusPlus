@@ -101,11 +101,77 @@ public final class PlantBuilder {
 
     @ZenMethod
     public PlantBuilder addProduct(PlantProduct product) {
-        if (open()) conversions.add(() -> {
+        if (!open()) return this;
+        if (product == null) {
+            invalid("Product must not be null");
+            return this;
+        }
+        conversions.add(() -> {
             AgriProduct value = product.resolve();
             patch.productOperations.add(values -> values.add(value));
         });
         return this;
+    }
+
+    @ZenMethod
+    public PlantProductModifier productAt(int index) {
+        PlantProductModifier modifier = new PlantProductModifier(this);
+        if (!open()) return modifier;
+        if (index < 0) {
+            invalid("Product index must be non-negative: " + index);
+            return modifier;
+        }
+        conversions.add(() -> patch.productOperations.add(products -> modifier.applyAt(products, index)));
+        return modifier;
+    }
+
+    @ZenMethod
+    public PlantProductModifier productById(String id) {
+        PlantProductModifier modifier = new PlantProductModifier(this);
+        if (!open()) return modifier;
+        if (!validProductId(id)) return modifier;
+        conversions.add(() -> patch.productOperations.add(products -> modifier.applyById(products, id)));
+        return modifier;
+    }
+
+    @ZenMethod
+    public PlantProductModifier modifyProduct(IIngredient ingredient) {
+        return modifyProduct(new PlantStack(ingredient));
+    }
+
+    @ZenMethod
+    public PlantProductModifier modifyProduct(PlantStack stack) {
+        PlantProductModifier modifier = new PlantProductModifier(this);
+        if (!open()) return modifier;
+        if (stack == null) {
+            invalid("Product matcher must not be null");
+            return modifier;
+        }
+        conversions.add(() -> {
+            AgriStack query = stack.resolve();
+            patch.productOperations.add(products -> modifier.applyByStack(products, query));
+        });
+        return modifier;
+    }
+
+    @ZenMethod
+    public PlantBuilder setProductChance(int index, double chance) {
+        return productAt(index).setChance(chance).build();
+    }
+
+    @ZenMethod
+    public PlantBuilder setProductChance(String id, double chance) {
+        return productById(id).setChance(chance).build();
+    }
+
+    @ZenMethod
+    public PlantBuilder setProductChance(IIngredient ingredient, double chance) {
+        return modifyProduct(ingredient).setChance(chance).build();
+    }
+
+    @ZenMethod
+    public PlantBuilder setProductChance(PlantStack stack, double chance) {
+        return modifyProduct(stack).setChance(chance).build();
     }
 
     @ZenMethod
@@ -265,7 +331,7 @@ public final class PlantBuilder {
         else PlantScriptRegistry.log("Skipping invalid plant definition: " + patch.id);
     }
 
-    private boolean open() {
+    boolean open() {
         if (closed) {
             PlantScriptRegistry.log("Plant builder already registered: " + patch.id);
             return false;
@@ -273,7 +339,7 @@ public final class PlantBuilder {
         return true;
     }
 
-    private void invalid(String message) {
+    void invalid(String message) {
         valid = false;
         PlantScriptRegistry.log(patch.id + ": " + message);
     }
@@ -287,10 +353,19 @@ public final class PlantBuilder {
         return true;
     }
 
-    private boolean validChance(double value) {
+    boolean validChance(double value) {
         if (!open()) return false;
         if (!Double.isFinite(value) || value < 0.0 || value > 1.0) {
             invalid("Probability must be between 0 and 1");
+            return false;
+        }
+        return true;
+    }
+
+    boolean validProductId(String value) {
+        if (!open()) return false;
+        if (!AgriProduct.isValidId(value)) {
+            invalid("Product id must match [a-z0-9_.-]+: " + value);
             return false;
         }
         return true;

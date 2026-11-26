@@ -169,6 +169,56 @@ class PlantScriptIntegrationTest {
     }
 
     @Test
+    void zeroChanceProductsStayVisibleInJeiAndJournalButAreOrderedLastAndIdsSurviveSync() {
+        create("ordered_products")
+                .product(Plants.product(item(new ItemStack(Items.GOLD_INGOT)), 1, 1, 0.0, true).id("zero_gold"))
+                .product(Plants.product(item(new ItemStack(Items.WHEAT)), 1, 2, 1.0, true).id("main_wheat"))
+                .product(Plants.product(item(new ItemStack(Items.DIAMOND)), 1, 1, 0.0, true).id("zero_diamond"))
+                .product(Plants.product(item(new ItemStack(Items.IRON_INGOT)), 1, 1, 0.25, true).id("bonus_iron"))
+                .register();
+        apply();
+
+        JsonSerializer<AgriPlant> serializer = new JsonSerializer<>();
+        ByteBuf buffer = Unpooled.buffer();
+        AgriPlant synchronizedPlant;
+        try {
+            serializer.getWriter(AgriPlant.class).writeData(buffer, AgriCore.getPlants().getPlant("zen_test:ordered_products"));
+            synchronizedPlant = serializer.getReader(AgriPlant.class).readData(buffer);
+        } finally {
+            buffer.release();
+        }
+        assertEquals("zero_gold", synchronizedPlant.getProducts().getAll().get(0).getId());
+        assertEquals("main_wheat", synchronizedPlant.getProducts().getAll().get(1).getId());
+        assertEquals("zero_diamond", synchronizedPlant.getProducts().getAll().get(2).getId());
+        assertEquals("bonus_iron", synchronizedPlant.getProducts().getAll().get(3).getId());
+
+        JsonPlant plant = new JsonPlant(synchronizedPlant);
+        List<ItemStack> possible = new ArrayList<>();
+        plant.getPossibleProducts(possible::add);
+        assertEquals(4, possible.size());
+        assertEquals(Items.WHEAT, possible.get(0).getItem());
+        assertEquals(Items.IRON_INGOT, possible.get(1).getItem());
+        assertEquals(Items.GOLD_INGOT, possible.get(2).getItem());
+        assertEquals(Items.DIAMOND, possible.get(3).getItem());
+
+        AtomicReference<List<ItemStack>> jeiOutputs = new AtomicReference<>();
+        new ProduceRecipeWrapper(plant).getIngredients((IIngredients) Proxy.newProxyInstance(
+                IIngredients.class.getClassLoader(),
+                new Class<?>[]{IIngredients.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("setOutputs")) {
+                        jeiOutputs.set((List<ItemStack>) args[1]);
+                    }
+                    return null;
+                }));
+        assertNotNull(jeiOutputs.get());
+        assertEquals(4, jeiOutputs.get().size());
+        assertEquals(Items.WHEAT, jeiOutputs.get().get(0).getItem());
+        assertEquals(Items.IRON_INGOT, jeiOutputs.get().get(1).getItem());
+        assertEquals(Items.GOLD_INGOT, jeiOutputs.get().get(2).getItem());
+        assertEquals(Items.DIAMOND, jeiOutputs.get().get(3).getItem());
+    }
+
+    @Test
     void jsonMutationCanReferenceScriptPlantsInTheApiRegistry() {
         for (String id : Arrays.asList("parent_a", "parent_b", "child")) create(id).register();
         apply();

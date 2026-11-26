@@ -6,9 +6,11 @@ import com.agricraft.agricore.plant.AgriPlant;
 import com.agricraft.agricore.plant.AgriProduct;
 import com.agricraft.agricore.registry.AgriPlants;
 import crafttweaker.runtime.ScriptLoader;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public final class PlantScriptRegistry {
     public static final PlantScriptRegistry INSTANCE = new PlantScriptRegistry(ScriptTransactionCoordinator.GLOBAL);
@@ -107,7 +109,16 @@ public final class PlantScriptRegistry {
                 throw new IllegalArgumentException("Invalid condition amount or range");
             }
         }
+        Set<String> productIds = new HashSet<>();
         for (AgriProduct product : plant.getProducts().getAll()) {
+            if (product.getId() != null) {
+                if (!AgriProduct.isValidId(product.getId())) {
+                    throw new IllegalArgumentException("Invalid product id: " + product.getId());
+                }
+                if (!productIds.add(product.getId())) {
+                    throw new IllegalArgumentException("Duplicate product id: " + product.getId());
+                }
+            }
             if (!Double.isFinite(product.getChance()) || product.getChance() < 0 || product.getChance() > 1) {
                 throw new IllegalArgumentException("Invalid product probability");
             }
