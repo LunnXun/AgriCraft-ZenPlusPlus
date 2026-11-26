@@ -198,4 +198,8 @@ public class ItemTrowel extends ItemBase implements IAgriTrowelItem, IItemWithMo
         );
     }
 
+    static {
+        AgriCore.getConfig().addConfigurable(ItemTrowel.class);
+    }
+
 }

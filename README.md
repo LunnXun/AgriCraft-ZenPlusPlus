@@ -10,8 +10,9 @@ Refitbench is a suborganization of [CleanroomMC](https://cleanroommc.com) that c
 
 - Local build setup with Gradle daemon JVM selection and Java 8 compilation.
 - Fork maintainer attribution and license files included in packaged artifacts.
-- CraftTweaker ZenScript support for defining and modifying plants, soils, mutations, and preset fertilizers during startup.
+- CraftTweaker ZenScript support for defining and modifying plants, soils, mutations, preset fertilizers, startup-registered runtime crop event callbacks, per-crop modifiers, and decoupled dynamic growth stages (1–64).
 - Bundled JSON defaults are generated only when `config/agricraft/json` is missing; subsequent startup loads preserve edits and deletions without writing back.
+- Work-in-progress items that are not yet guaranteed in all runtime setups are tracked in [WIP.md](WIP.md).
 
 ### Installation
 
@@ -22,9 +23,9 @@ Refitbench is a suborganization of [CleanroomMC](https://cleanroommc.com) that c
 
 ### ZenScript API
 
-The API is documented in [docs/zenscript-plants.md](docs/zenscript-plants.md). `Plants`, `Soils`, and `Mutations` provide `create(id)` and `modify(id)`; `Fertilizers` provides `create(id)` with preset growth behavior. Every builder must finish with `.register()`.
+The base scripting reference is in [docs/zenscript-plants.md](docs/zenscript-plants.md). `Plants`, `Soils`, and `Mutations` provide `create(id)` and `modify(id)`; `Fertilizers` provides `create(id)` with preset growth behavior; `Crops` (and `PlantBuilder`) provide startup-registered runtime crop event callbacks (`onPlant`, `onInteract`, `onFertilize`, `onGrowthCheck`, `onGrown`, `onHarvestPrepare`, `onHarvested`, `onRemove`) with per-crop `customData`, named modifiers, dynamic growth stages & texture mapping, and synced tooltips. Every builder must finish with `.register()`.
 
-These APIs configure definitions during startup on top of JSON. They do not support runtime reload or arbitrary script callbacks, and do not add dedicated scripting APIs for irrigation, machines, or other runtime systems.
+These APIs configure definitions and event handlers during startup on top of JSON. They do not support runtime script reloading, and do not add dedicated scripting APIs for irrigation, machines, or other runtime systems.
 
 Bundled JSON defaults are generated only if the entire `config/agricraft/json` directory is missing. Removing individual files or only `json/defaults` preserves those deletions. Remove the whole `json` directory to regenerate defaults; updates do not automatically add defaults to an existing directory. Server-synchronized JSON is cached separately in `config/agricraft/cache/json`.
 
