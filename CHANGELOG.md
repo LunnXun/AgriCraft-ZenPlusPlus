@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.20.0] - 2026-11-26
+
+### Added
+- Optional stable product IDs (`id`) on `AgriProduct` / `PlantProduct` and targeted single-product editing via `PlantBuilder.productAt(int)`, `productById(String)`, `modifyProduct(...)`, and `setProductChance(...)` (`PlantProductModifier` ending with `.build()`), failing fast on ambiguous matches.
+- Startup-registered runtime crop event framework with global (`mods.agricraft.Crops`) and plant-specific (`PlantBuilder`) listeners running in deterministic `Global -> Plant` order with per-callback draft/snapshot rollback and rate-limited error logging (`CallbackErrorLimiter`):
+  - `onPlant`, `onInteract` (intercepting before default tools and actions), `onFertilize` (capable of overriding `bonemeal(false)`), `onGrowthCheck`, `onGrown` (post-growth notification with `fromStage`, `toStage`, `delta`, `becameMature`), `onHarvestPrepare` (once per harvest across Gain trials), `onHarvested`, and `onRemove` (never fired on chunk unload).
+- Per-crop runtime state (`CropInstanceState`): persistent `customData`, persistent/temporary named modifiers (`growthChance`, `growthStages`, `harvestTrials`, `productChance`, `productAmount`, `seedDropChance`) evaluated through a fixed `base -> SET -> ADD -> MULTIPLY -> clamp` pipeline, and synced named tooltips for HWYLA and The One Probe.
+- Lazy environment and nearby-player queries on `CropContext` (`light`, weather, time, biome, redstone, bounded `countBlocks`, `nearestPlayer` / `nearbyPlayers` with `FakePlayer`/spectator/dead filtering and read-only player NBT snapshots), plus read-only `tileNbt`, per-plant `.keepDataOnTrowel(boolean)`, and explicit seed-drop NBT tagging via `onRemove`.
+- Decoupled dynamic growth stages (1-64): startup `PlantBuilder.growthStages(int)` (optional JSON `growth_stages`) and runtime persistent `event.crop.modifiers.setGrowthStages(...)`, with mature lock (cleared on explicit downgrade via harvest reset, `ItemClipper`, trowel debuff, `event.crop.setStage(int)`, or removal), exact absolute steps in the penalty zone (`effective >= base`), and floored proportional scaling with lossless canonical restoration in the shrink zone (`effective < base`).
+- Proportional logical-stage-to-texture mapping replacing modulo wrap-around, `STEM` rendering compatibility without hardcoded stage thresholds, Seed Journal preview capping (up to 16 sampled frames), optional per-crop `event.crop.setRenderStage(int)` / `clearRenderStage()`, and ComputerCraft / OpenComputers `getGrowthStage` support for dynamic stages.
+- Base drop chance and per-trial yield hover tooltips on crop product slots in JEI / Had Enough Items and the Agricultural Journal (marking `0%` entries as `Conditional / Scripted`), with localized `en_us` and `zh_cn` strings.
+- Automated JUnit and end-to-end ZenScript tests covering single-product editing, crop events, modifiers, rollback, dynamic stages, texture mapping, sync packets, and tooltips (105 tests across 24 suites), plus dedicated-server + two-client multiplayer verification.
+
+### Changed
+- Products with `chance = 0.0` remain visible in JEI / HEI and the Agricultural Journal and are ordered after all positive-chance products; runtime modifiers can lift `0.0` products to droppable during harvest.
+- `PlantBuilder.plantTextures(...)` and `AgriTexture` now accept 1 to 64 plant texture frames (up from 16).
+- `TileEntityCrop` separates full disk NBT from lean client update packets (syncing only tooltips and visual stage metadata -- never `customData`, modifier details, or internal `canonicalStep`) while remaining backward-compatible with legacy saves.
+
+### Known Limitations (WIP)
+- `[WIP]` Global `ItemTrowel` settings (`Enable Trowel`, `Trowel Debuff`, `Trowel Preserve Script Data`) in `config/agricraft/config.cfg` are not yet guaranteed across all live server setups; use per-plant `.keepDataOnTrowel(true / false)` in ZenScript instead (see [WIP.md](WIP.md)).
+
 ## [2.19.1] - 2026-11-19
 
 ### Fixed
