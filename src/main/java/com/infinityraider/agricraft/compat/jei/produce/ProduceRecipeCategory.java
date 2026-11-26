@@ -6,6 +6,7 @@ package com.infinityraider.agricraft.compat.jei.produce;
 import com.agricraft.agricore.core.AgriCore;
 import com.infinityraider.agricraft.AgriCraft;
 import com.infinityraider.agricraft.compat.jei.AgriCraftJEIPlugin;
+import com.infinityraider.agricraft.core.JsonPlant;
 import javax.annotation.Nonnull;
 
 import infinityraider.infinitylib.Tags;
@@ -88,6 +89,14 @@ public class ProduceRecipeCategory extends BlankRecipeCategory<ProduceRecipeWrap
 
         // Set ItemStacks
         recipeLayout.getItemStacks().set(ingredients);
+        recipeLayout.getItemStacks().addTooltipCallback((slotIndex, input, ingredient, tooltip) -> {
+            if (!input && slotIndex >= 3) {
+                JsonPlant.PossibleProductInfo info = recipeWrapper.getProductInfo(slotIndex - 3);
+                if (info != null) {
+                    tooltip.addAll(JsonPlant.buildProductTooltipLines(info));
+                }
+            }
+        });
     }
 
 }

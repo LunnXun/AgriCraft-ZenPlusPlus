@@ -108,6 +108,9 @@ agricraft_tooltip.clipper3=其种植成功率由强度决定
 agricraft_tooltip.analyzer=样本
 agricraft_tooltip.storage=储存种子
 agricraft_tooltip.none=无
+agricraft_tooltip.productChance=基础掉率
+agricraft_tooltip.productAmount=单轮产量
+agricraft_tooltip.productConditional=条件 / 脚本解锁
 
 // ========================================
 // Method Descriptions

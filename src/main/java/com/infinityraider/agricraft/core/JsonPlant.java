@@ -26,7 +26,9 @@ import com.infinityraider.agricraft.reference.AgriProperties;
 import com.infinityraider.agricraft.reference.Constants;
 import com.infinityraider.agricraft.renderers.PlantRenderer;
 import com.infinityraider.infinitylib.render.tessellation.ITessellator;
+import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -37,6 +39,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 import infinityraider.infinitylib.Tags;
+import javax.annotation.Nullable;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.item.ItemStack;
@@ -164,20 +167,94 @@ public class JsonPlant implements IAgriPlant {
 
     @Override
     public void getPossibleProducts(Consumer<ItemStack> products) {
-        List<AgriProduct> all = this.plant.getProducts().getAll();
-        emitPossibleProducts(all, products, true);
-        emitPossibleProducts(all, products, false);
+        getPossibleProductInfos().forEach(info -> products.accept(info.getStack()));
     }
 
-    private static void emitPossibleProducts(List<AgriProduct> all, Consumer<ItemStack> products, boolean positiveChance) {
+    public List<PossibleProductInfo> getPossibleProductInfos() {
+        List<AgriProduct> all = this.plant.getProducts().getAll();
+        List<PossibleProductInfo> products = new ArrayList<>();
+        collectPossibleProducts(all, products, true);
+        collectPossibleProducts(all, products, false);
+        return Collections.unmodifiableList(products);
+    }
+
+    private static void collectPossibleProducts(List<AgriProduct> all, List<PossibleProductInfo> products,
+                                                boolean positiveChance) {
         for (AgriProduct product : all) {
             if ((product.getChance() > 0.0) != positiveChance) {
                 continue;
             }
             product.toStack(FuzzyStack.class)
                     .map(FuzzyStack::toStack)
-                    .ifPresent(products);
+                    .filter(stack -> !stack.isEmpty())
+                    .ifPresent(stack -> products.add(new PossibleProductInfo(stack, product)));
         }
+    }
+
+    public static final class PossibleProductInfo {
+        private final ItemStack stack;
+        private final double chance;
+        private final int min;
+        private final int max;
+        @Nullable
+        private final String id;
+
+        private PossibleProductInfo(ItemStack stack, AgriProduct product) {
+            this.stack = stack.copy();
+            this.chance = product.getChance();
+            this.min = product.getMin();
+            this.max = product.getMax();
+            this.id = product.getId();
+        }
+
+        public ItemStack getStack() {
+            return stack.copy();
+        }
+
+        public double getChance() {
+            return chance;
+        }
+
+        public int getMin() {
+            return min;
+        }
+
+        public int getMax() {
+            return max;
+        }
+
+        @Nullable
+        public String getId() {
+            return id;
+        }
+    }
+
+    public static String formatProductChance(double rawChance) {
+        if (!Double.isFinite(rawChance) || rawChance <= 0.0) {
+            return "0%";
+        }
+        if (rawChance >= 1.0) {
+            return "100%";
+        }
+        double percent = rawChance * 100.0;
+        if (percent < 0.01) {
+            return "<0.01%";
+        }
+        return BigDecimal.valueOf(Math.round(percent * 100.0), 2).stripTrailingZeros().toPlainString() + "%";
+    }
+
+    public static String formatProductAmount(int min, int max) {
+        return min >= max ? Integer.toString(min) : min + "-" + max;
+    }
+
+    public static List<String> buildProductTooltipLines(PossibleProductInfo info) {
+        String chance = info.getChance() <= 0.0
+                ? "\u00a780% \u00a77(" + AgriCore.getTranslator().translate("agricraft_tooltip.productConditional") + ")"
+                : "\u00a7e" + formatProductChance(info.getChance());
+        return Arrays.asList(
+                "\u00a77" + AgriCore.getTranslator().translate("agricraft_tooltip.productChance") + ": " + chance,
+                "\u00a77" + AgriCore.getTranslator().translate("agricraft_tooltip.productAmount") + ": \u00a7f"
+                        + formatProductAmount(info.getMin(), info.getMax()));
     }
 
     @Override

@@ -201,8 +201,23 @@ class PlantScriptIntegrationTest {
         assertEquals(Items.GOLD_INGOT, possible.get(2).getItem());
         assertEquals(Items.DIAMOND, possible.get(3).getItem());
 
+        List<JsonPlant.PossibleProductInfo> infos = plant.getPossibleProductInfos();
+        assertEquals(possible.size(), infos.size());
+        assertEquals("main_wheat", infos.get(0).getId());
+        assertEquals("bonus_iron", infos.get(1).getId());
+        assertEquals("zero_gold", infos.get(2).getId());
+        assertEquals("zero_diamond", infos.get(3).getId());
+        assertEquals(1.0, infos.get(0).getChance());
+        assertEquals(0.25, infos.get(1).getChance());
+        assertEquals(0.0, infos.get(2).getChance());
+        assertEquals(1, infos.get(0).getMin());
+        assertEquals(2, infos.get(0).getMax());
+        infos.get(0).getStack().setCount(42);
+        assertEquals(possible.get(0).getCount(), infos.get(0).getStack().getCount());
+
         AtomicReference<List<ItemStack>> jeiOutputs = new AtomicReference<>();
-        new ProduceRecipeWrapper(plant).getIngredients((IIngredients) Proxy.newProxyInstance(
+        ProduceRecipeWrapper wrapper = new ProduceRecipeWrapper(plant);
+        wrapper.getIngredients((IIngredients) Proxy.newProxyInstance(
                 IIngredients.class.getClassLoader(),
                 new Class<?>[]{IIngredients.class}, (proxy, method, args) -> {
                     if (method.getName().equals("setOutputs")) {
@@ -216,6 +231,36 @@ class PlantScriptIntegrationTest {
         assertEquals(Items.IRON_INGOT, jeiOutputs.get().get(1).getItem());
         assertEquals(Items.GOLD_INGOT, jeiOutputs.get().get(2).getItem());
         assertEquals(Items.DIAMOND, jeiOutputs.get().get(3).getItem());
+        for (int index = 0; index < infos.size(); index++) {
+            assertEquals(infos.get(index).getId(), wrapper.getProductInfo(index).getId());
+            assertTrue(ItemStack.areItemStacksEqual(jeiOutputs.get().get(index), wrapper.getProductInfo(index).getStack()));
+        }
+        assertNull(wrapper.getProductInfo(-1));
+        assertNull(wrapper.getProductInfo(infos.size()));
+
+        String chanceLabel = AgriCore.getTranslator().translate("agricraft_tooltip.productChance");
+        String amountLabel = AgriCore.getTranslator().translate("agricraft_tooltip.productAmount");
+        String conditional = AgriCore.getTranslator().translate("agricraft_tooltip.productConditional");
+        assertEquals(Arrays.asList("\u00a77" + chanceLabel + ": \u00a7e100%", "\u00a77" + amountLabel + ": \u00a7f1-2"),
+                JsonPlant.buildProductTooltipLines(infos.get(0)));
+        assertEquals(Arrays.asList("\u00a77" + chanceLabel + ": \u00a780% \u00a77(" + conditional + ")",
+                "\u00a77" + amountLabel + ": \u00a7f1"), JsonPlant.buildProductTooltipLines(infos.get(2)));
+    }
+
+    @Test
+    void productChanceAndYieldFormattingClampAndTrim() {
+        assertEquals("100%", JsonPlant.formatProductChance(1000.0));
+        assertEquals("0%", JsonPlant.formatProductChance(0.0));
+        assertEquals("0%", JsonPlant.formatProductChance(-0.5));
+        assertEquals("0%", JsonPlant.formatProductChance(Double.NaN));
+        assertEquals("0%", JsonPlant.formatProductChance(Double.POSITIVE_INFINITY));
+        assertEquals("95%", JsonPlant.formatProductChance(0.95));
+        assertEquals("12.5%", JsonPlant.formatProductChance(0.125));
+        assertEquals("0.25%", JsonPlant.formatProductChance(0.0025));
+        assertEquals("<0.01%", JsonPlant.formatProductChance(0.00005));
+        assertEquals("1", JsonPlant.formatProductAmount(1, 1));
+        assertEquals("1-3", JsonPlant.formatProductAmount(1, 3));
+        assertEquals("3", JsonPlant.formatProductAmount(3, 1));
     }
 
     @Test

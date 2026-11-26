@@ -134,9 +134,15 @@ public class JournalPageSeed implements JournalPage {
 
     private void addFruits(List<GuiComponent> components) {
         final AtomicInteger x = new AtomicInteger(30);
-        discoveredSeeds.get(page).getPossibleProducts(
-                p -> components.add(BasicComponents.getStackComponentFramed(p, x.getAndAdd(24), 102))
-        );
+        if (plant instanceof JsonPlant) {
+            for (JsonPlant.PossibleProductInfo info : ((JsonPlant) plant).getPossibleProductInfos()) {
+                components.add(BasicComponents.getStackComponentFramed(info.getStack(), x.getAndAdd(24), 102,
+                        JsonPlant.buildProductTooltipLines(info)));
+            }
+        } else {
+            plant.getPossibleProducts(stack ->
+                    components.add(BasicComponents.getStackComponentFramed(stack, x.getAndAdd(24), 102)));
+        }
     }
 
     private void addSeeds(List<GuiComponent> components) {

@@ -108,6 +108,9 @@ agricraft_tooltip.clipper3=Success of planting is based on strength
 agricraft_tooltip.analyzer=Specimen
 agricraft_tooltip.storage=Locked Seed
 agricraft_tooltip.none=none
+agricraft_tooltip.productChance=Drop Chance
+agricraft_tooltip.productAmount=Yield
+agricraft_tooltip.productConditional=Conditional / Scripted
 
 // ========================================
 // Player Messages

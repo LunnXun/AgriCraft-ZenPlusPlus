@@ -4,6 +4,7 @@ package com.infinityraider.agricraft.gui.component;
 
 import com.agricraft.agricore.core.AgriCore;
 import java.awt.Point;
+import java.util.Collections;
 import java.util.List;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
@@ -59,9 +60,17 @@ public class BasicComponents {
     }
 
     public static GuiComponent<ItemStack> getStackComponentFramed(ItemStack stack, int x, int y) {
+        return getStackComponentFramed(stack, x, y, Collections.emptyList());
+    }
+
+    public static GuiComponent<ItemStack> getStackComponentFramed(ItemStack stack, int x, int y,
+                                                                  List<String> extraTooltip) {
         return new GuiComponentBuilder<>(stack, x, y, 16, 16)
                 .setRenderAction(ComponentRenderer::renderComponentStackFramed)
-                .setTootipAdder(BasicComponents::addStackTooltip)
+                .setTootipAdder((component, tooltip) -> {
+                    addStackTooltip(component, tooltip);
+                    tooltip.addAll(extraTooltip);
+                })
                 .build();
     }
 
