@@ -177,7 +177,7 @@ public class TileEntityCrop extends TileEntityBase implements IAgriCrop, IDebugg
             if ((this.seed.getPlant().getGrowthChanceBase()
                     + this.seed.getStat().getGrowth() * this.seed.getPlant().getGrowthChanceBonus())
                     * AgriCraftConfig.growthMultiplier > this.getRandom().nextDouble()) {
-                this.applyGrowthTick();
+                this.applyGrowthTick(source, player);
                 return MethodResult.SUCCESS;
             }
             return MethodResult.FAIL;
@@ -196,7 +196,7 @@ public class TileEntityCrop extends TileEntityBase implements IAgriCrop, IDebugg
         double effectiveChance = CropModifierPipeline.evaluateChance(
                 baseChance, CropModifierTarget.GROWTH_CHANCE, this.getPersistentModifiers(), check.getTemporaryModifiers());
         if (effectiveChance * AgriCraftConfig.growthMultiplier > this.getRandom().nextDouble()) {
-            this.advanceGrowthStage(check.getGrowthStep());
+            this.advanceGrowthStage(check.getGrowthStep(), source, player);
             return MethodResult.SUCCESS;
         }
         return MethodResult.FAIL;
@@ -644,12 +644,23 @@ public class TileEntityCrop extends TileEntityBase implements IAgriCrop, IDebugg
         return true;
     }
 
-    private void advanceGrowthStage(int delta) {
+    private void advanceGrowthStage(int delta, CropGrowthSource source, @Nullable EntityPlayer player) {
+        CropScriptHooks.Handler hooks = CropScriptHooks.get();
+        boolean notifyGrown = hooks.hasAnyGrownListeners();
+        int fromStage = this.growthStage;
+        boolean wasMature = notifyGrown && this.isMature();
         int base = getBaseGrowthStages();
         int effective = getEffectiveGrowthStages();
-        applyStage(CropStageMath.advanceGrowth(base, effective, this.growthStage,
+        applyStage(CropStageMath.advanceGrowth(base, effective, fromStage,
                 scriptState == null ? 0.0 : scriptState.getCanonicalStep(),
                 scriptState != null && scriptState.isMatureLocked(), delta), base, effective);
+        if (notifyGrown) {
+            int toStage = this.growthStage;
+            boolean becameMature = !wasMature && this.isMature();
+            if (toStage != fromStage || becameMature) {
+                hooks.onGrown(this, source, player, fromStage, toStage, becameMature);
+            }
+        }
     }
 
     private boolean applyStage(CropStageMath.StageSnapshot next, int base, int effective) {
@@ -1040,6 +1051,10 @@ public class TileEntityCrop extends TileEntityBase implements IAgriCrop, IDebugg
      * Apply a GROWTH increment
      */
     public void applyGrowthTick() {
+        this.applyGrowthTick(CropGrowthSource.NATURAL, null);
+    }
+
+    private void applyGrowthTick(CropGrowthSource source, @Nullable EntityPlayer player) {
         // If remote, abort.
         if (this.isRemote()) {
             return;
@@ -1061,10 +1076,7 @@ public class TileEntityCrop extends TileEntityBase implements IAgriCrop, IDebugg
         }
 
         // Apply the growth tick.
-        this.advanceGrowthStage(1);
-
-        // The operation was a success.
-        // return;
+        this.advanceGrowthStage(1, source, player);
     }
 
     /**

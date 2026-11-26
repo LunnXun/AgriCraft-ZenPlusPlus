@@ -13,7 +13,10 @@ import com.agricraft.agricore.plant.AgriStack;
 import com.infinityraider.agricraft.api.v1.AgriApi;
 import com.infinityraider.agricraft.api.v1.seed.AgriSeed;
 import com.infinityraider.agricraft.api.v1.util.MethodResult;
+import com.infinityraider.agricraft.compat.crafttweaker.crop.CropContext;
 import com.infinityraider.agricraft.compat.crafttweaker.crop.CropPlayerView;
+import com.infinityraider.agricraft.compat.crafttweaker.events.CropGrownEvent;
+import com.infinityraider.agricraft.compat.crafttweaker.events.CropGrownHandler;
 import com.infinityraider.agricraft.compat.vanilla.BonemealWrapper;
 import com.infinityraider.agricraft.core.CoreHandler;
 import com.infinityraider.agricraft.core.JsonPlant;
@@ -22,6 +25,7 @@ import com.infinityraider.agricraft.core.ModValidator;
 import com.infinityraider.agricraft.farming.PlantStats;
 import com.infinityraider.agricraft.farming.cropstate.CropGrowthSource;
 import com.infinityraider.agricraft.farming.cropstate.CropInstanceState;
+import com.infinityraider.agricraft.farming.cropstate.CropModifierTarget;
 import com.infinityraider.agricraft.farming.cropstate.CropRemoveReason;
 import com.infinityraider.agricraft.farming.cropstate.CropScriptHooks;
 import com.infinityraider.agricraft.init.AgriItems;
@@ -467,6 +471,7 @@ class CropEventRuntimeTest {
     @Test
     void fertilizeAndGrowthCheckSupportAllowOverrideSkipGrowthStepAndFertileOverride() {
         List<String> sources = new ArrayList<>();
+        List<CropGrownEvent> grown = new ArrayList<>();
         createPlant("m2:mystic")
                 .bonemeal(false)
                 .minLight(15).maxLight(16)
@@ -486,6 +491,7 @@ class CropEventRuntimeTest {
                     event.getModifiers().setGrowthChance("guaranteed", "SET", 1.0);
                     event.setGrowthStep(3);
                 })
+                .onGrown(grown::add)
                 .register();
         commitAll();
 
@@ -512,6 +518,125 @@ class CropEventRuntimeTest {
         assertTrue(BonemealWrapper.INSTANCE.applyFertilizer(actor, world, POS_A, crop, bonemeal, new Random(1L)));
         assertEquals(6, crop.getGrowthStage());
         assertTrue(crop.snapshotScriptState().getCustomData().getBoolean("buffed"));
+        assertEquals(2, grown.size());
+        assertGrown(grown.get(0), "FERTILIZER", actor, 0, 3, false, 3);
+        assertGrown(grown.get(1), "NATURAL", null, 3, 6, false, 6);
+    }
+
+    @Test
+    void grownReportsFastPathSourcesAndDynamicMaturityIncludingDirectGrowthTicks() {
+        List<CropGrownEvent> grown = new ArrayList<>();
+        createPlant("m2:fast_grown").growthChance(1.0).growthBonus(0.0).growthStages(8)
+                .onGrown(grown::add).register();
+        commitAll();
+        assertFalse(events.hasAnyGrowthListeners());
+        assertTrue(events.hasAnyGrownListeners());
+
+        TileEntityCrop crop = placeCrop(POS_A, "m2:fast_grown", 1);
+        CropInstanceState state = crop.snapshotScriptState();
+        CropContext context = new CropContext(crop, null, state);
+        context.getModifiers().setGrowthStages("shorter", "SET", 4);
+        crop.commitScriptStateAndStage(state, context.getStage());
+        assertEquals(4, crop.getEffectiveGrowthStages());
+
+        crop.applyGrowthTick();
+        int firstFrame = crop.getMappedRenderStage();
+        assertEquals(MethodResult.SUCCESS, crop.onGrowthTick());
+        int secondFrame = crop.getMappedRenderStage();
+        TestPlayer actor = player("Grower", UUID.randomUUID(), 10.5, 64.5, 10.5);
+        assertTrue(BonemealWrapper.INSTANCE.applyFertilizer(actor, world, POS_A, crop,
+                new ItemStack(Items.DYE, 1, 15), new Random(1L)));
+        assertTrue(crop.isMature());
+        crop.applyGrowthTick();
+        crop.onGrowthTick();
+
+        assertEquals(3, grown.size());
+        assertGrown(grown.get(0), "NATURAL", null, 0, 1, false, firstFrame);
+        assertGrown(grown.get(1), "NATURAL", null, 1, 2, false, secondFrame);
+        assertGrown(grown.get(2), "FERTILIZER", actor, 2, 3, true, crop.getTextureCount() - 1);
+        assertEquals(4, grown.get(2).getCrop().getGrowthStages());
+    }
+
+    private static void assertGrown(CropGrownEvent event, String source, EntityPlayer player,
+                                    int fromStage, int toStage, boolean becameMature, int renderStage) {
+        assertEquals(source, event.getSource());
+        if (player == null) {
+            assertNull(event.getPlayer());
+        } else {
+            assertEquals(player.getName(), event.getPlayer().getName());
+            assertSame(player, event.getPlayer().getInternal());
+        }
+        assertEquals(fromStage, event.getFromStage());
+        assertEquals(toStage, event.getToStage());
+        assertEquals(toStage - fromStage, event.getDelta());
+        assertEquals(becameMature, event.isBecameMature());
+        assertEquals(toStage, event.getCrop().getStage());
+        assertEquals(becameMature, event.getCrop().isMature());
+        assertEquals(renderStage, event.getCrop().getRenderStage());
+    }
+
+    @Test
+    void grownCommitsInOrderAndRollsBackFailedEditsWithoutUndoingGrowth() {
+        List<String> order = new ArrayList<>();
+        List<Integer> seenStages = new ArrayList<>();
+        createPlant("m2:grown_edits").growthChance(1.0).growthBonus(0.0)
+                .onGrown(event -> {
+                    order.add("edit");
+                    CropContext context = event.getCrop();
+                    seenStages.add(context.getStage());
+                    context.setStage(3);
+                    context.setRenderStage(2);
+                    context.getTooltips().set("grown", "Growth recorded");
+                    context.getModifiers().setHarvestTrials("bonus", "ADD", 1.0);
+                })
+                .onGrown(event -> {
+                    order.add("observe");
+                    seenStages.add(event.getCrop().getStage());
+                    event.getCrop().getData().setInt("transition", event.getToStage());
+                }).register();
+        events.submitGlobal(CropEventRegistry.EventKind.GROWN, (CropGrownHandler) event -> {
+            order.add("fail");
+            CropContext context = event.getCrop();
+            context.setStage(0);
+            context.setRenderStage(4);
+            context.getTooltips().set("bad", "Discard me");
+            context.getData().setInt("bad", 1);
+            context.getModifiers().setGrowthChance("bad", "SET", 0.0);
+            throw new IllegalStateException("Reject grown edits");
+        }, "grown.zs:1");
+        commitAll();
+
+        TileEntityCrop crop = placeCrop(POS_A, "m2:grown_edits", 1);
+        assertEquals(MethodResult.SUCCESS, crop.onGrowthTick());
+        assertEquals(Arrays.asList("fail", "edit", "observe"), order);
+        assertEquals(Arrays.asList(1, 3), seenStages);
+        assertEquals(3, crop.getGrowthStage());
+        assertEquals(2, crop.getMappedRenderStage());
+        CropInstanceState state = crop.snapshotScriptState();
+        assertEquals(Collections.singletonMap("grown", "Growth recorded"), state.getTooltips());
+        assertEquals(1, state.getCustomData().getInteger("transition"));
+        assertFalse(state.getCustomData().hasKey("bad"));
+        assertTrue(state.getModifiers().hasAnyForTarget(CropModifierTarget.HARVEST_TRIALS));
+        assertFalse(state.getModifiers().hasAnyForTarget(CropModifierTarget.GROWTH_CHANCE));
+        assertEquals(1, events.getErrorLimiter().getTotalReported());
+    }
+
+    @Test
+    void grownDoesNotFireForCanceledOrFailedGrowth() {
+        List<CropGrownEvent> grown = new ArrayList<>();
+        createPlant("m2:canceled_growth").growthChance(1.0).growthBonus(0.0)
+                .onGrowthCheck(event -> event.cancel()).onGrown(grown::add).register();
+        createPlant("m2:failed_growth_roll").growthChance(0.0).growthBonus(0.0)
+                .onGrown(grown::add).register();
+        commitAll();
+
+        TileEntityCrop canceled = placeCrop(POS_A, "m2:canceled_growth", 1);
+        TileEntityCrop failedRoll = placeCrop(POS_B, "m2:failed_growth_roll", 1);
+        assertEquals(MethodResult.FAIL, canceled.onGrowthTick());
+        assertEquals(MethodResult.FAIL, failedRoll.onGrowthTick());
+        assertEquals(0, canceled.getGrowthStage());
+        assertEquals(0, failedRoll.getGrowthStage());
+        assertTrue(grown.isEmpty());
     }
 
     @Test

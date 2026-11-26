@@ -1,6 +1,7 @@
 package com.infinityraider.agricraft.compat.crafttweaker;
 
 import com.infinityraider.agricraft.compat.crafttweaker.events.CropFertilizeHandler;
+import com.infinityraider.agricraft.compat.crafttweaker.events.CropGrownHandler;
 import com.infinityraider.agricraft.compat.crafttweaker.events.CropGrowthCheckHandler;
 import com.infinityraider.agricraft.compat.crafttweaker.events.CropHarvestPrepareHandler;
 import com.infinityraider.agricraft.compat.crafttweaker.events.CropHarvestedHandler;
@@ -39,6 +40,12 @@ public final class Crops {
     @ZenMethod
     public static void onGrowthCheck(CropGrowthCheckHandler handler) {
         CropEventRegistry.INSTANCE.submitGlobal(CropEventRegistry.EventKind.GROWTH_CHECK, handler,
+                CraftTweakerAPI.getScriptFileAndLine());
+    }
+
+    @ZenMethod
+    public static void onGrown(CropGrownHandler handler) {
+        CropEventRegistry.INSTANCE.submitGlobal(CropEventRegistry.EventKind.GROWN, handler,
                 CraftTweakerAPI.getScriptFileAndLine());
     }
 

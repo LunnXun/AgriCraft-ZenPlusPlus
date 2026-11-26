@@ -5,6 +5,8 @@ import com.infinityraider.agricraft.api.v1.seed.AgriSeed;
 import com.infinityraider.agricraft.compat.crafttweaker.crop.CropContext;
 import com.infinityraider.agricraft.compat.crafttweaker.events.CropFertilizeEvent;
 import com.infinityraider.agricraft.compat.crafttweaker.events.CropFertilizeHandler;
+import com.infinityraider.agricraft.compat.crafttweaker.events.CropGrownEvent;
+import com.infinityraider.agricraft.compat.crafttweaker.events.CropGrownHandler;
 import com.infinityraider.agricraft.compat.crafttweaker.events.CropGrowthCheckEvent;
 import com.infinityraider.agricraft.compat.crafttweaker.events.CropGrowthCheckHandler;
 import com.infinityraider.agricraft.compat.crafttweaker.events.CropHarvestPrepareEvent;
@@ -51,6 +53,7 @@ public final class CropEventRegistry implements CropScriptHooks.Handler {
         INTERACT,
         FERTILIZE,
         GROWTH_CHECK,
+        GROWN,
         HARVEST_PREPARE,
         HARVESTED,
         REMOVE
@@ -195,6 +198,11 @@ public final class CropEventRegistry implements CropScriptHooks.Handler {
     @Override
     public boolean hasAnyGrowthListeners() {
         return hasAny(EventKind.GROWTH_CHECK);
+    }
+
+    @Override
+    public boolean hasAnyGrownListeners() {
+        return hasAny(EventKind.GROWN);
     }
 
     @Override
@@ -356,6 +364,31 @@ public final class CropEventRegistry implements CropScriptHooks.Handler {
         crop.commitScriptStateAndStage(committedState, committedStage);
         return new CropScriptHooks.GrowthCheckResult(canceled, fertile, growthStep,
                 committedTemp.isEmpty() ? null : committedTemp);
+    }
+
+    @Override
+    public void onGrown(TileEntityCrop crop, CropGrowthSource source, @Nullable EntityPlayer player,
+                        int fromStage, int toStage, boolean becameMature) {
+        if (!crop.hasSeed()) return;
+        List<ListenerEntry> listeners = collectListeners(EventKind.GROWN, crop.getSeed().getPlant().getId());
+        if (listeners.isEmpty()) return;
+
+        CropInstanceState committedState = crop.snapshotScriptState();
+        int committedStage = toStage;
+        for (ListenerEntry entry : listeners) {
+            CropInstanceState draftState = committedState.copy();
+            CropContext context = new CropContext(crop, null, draftState, committedStage, true);
+            CropGrownEvent event = new CropGrownEvent(context, source, player, fromStage, toStage, becameMature);
+            try {
+                ((CropGrownHandler) entry.handler).handle(event);
+                committedStage = context.getStage();
+                committedState = draftState;
+            } catch (Throwable failure) {
+                errorLimiter.report(entry.scope, "onGrown", entry.origin, failure);
+            }
+        }
+
+        crop.commitScriptStateAndStage(committedState, committedStage);
     }
 
     @Override

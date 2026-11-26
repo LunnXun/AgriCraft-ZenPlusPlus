@@ -2,6 +2,7 @@ package com.infinityraider.agricraft.compat.crafttweaker;
 
 import com.agricraft.agricore.plant.*;
 import com.infinityraider.agricraft.compat.crafttweaker.events.CropFertilizeHandler;
+import com.infinityraider.agricraft.compat.crafttweaker.events.CropGrownHandler;
 import com.infinityraider.agricraft.compat.crafttweaker.events.CropGrowthCheckHandler;
 import com.infinityraider.agricraft.compat.crafttweaker.events.CropHarvestPrepareHandler;
 import com.infinityraider.agricraft.compat.crafttweaker.events.CropHarvestedHandler;
@@ -316,6 +317,11 @@ public final class PlantBuilder {
     @ZenMethod
     public PlantBuilder onGrowthCheck(CropGrowthCheckHandler handler) {
         return addEventListener(CropEventRegistry.EventKind.GROWTH_CHECK, handler);
+    }
+
+    @ZenMethod
+    public PlantBuilder onGrown(CropGrownHandler handler) {
+        return addEventListener(CropEventRegistry.EventKind.GROWN, handler);
     }
 
     @ZenMethod

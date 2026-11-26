@@ -17,6 +17,8 @@ import com.infinityraider.agricraft.compat.crafttweaker.crop.CropPlayerView;
 import com.infinityraider.agricraft.compat.crafttweaker.crop.CropTooltips;
 import com.infinityraider.agricraft.compat.crafttweaker.events.CropFertilizeEvent;
 import com.infinityraider.agricraft.compat.crafttweaker.events.CropFertilizeHandler;
+import com.infinityraider.agricraft.compat.crafttweaker.events.CropGrownEvent;
+import com.infinityraider.agricraft.compat.crafttweaker.events.CropGrownHandler;
 import com.infinityraider.agricraft.compat.crafttweaker.events.CropGrowthCheckEvent;
 import com.infinityraider.agricraft.compat.crafttweaker.events.CropGrowthCheckHandler;
 import com.infinityraider.agricraft.compat.crafttweaker.events.CropHarvestPrepareEvent;
@@ -101,6 +103,7 @@ class CropEventsZenTest {
                 CropInteractEvent.class, CropInteractHandler.class,
                 CropFertilizeEvent.class, CropFertilizeHandler.class,
                 CropGrowthCheckEvent.class, CropGrowthCheckHandler.class,
+                CropGrownEvent.class, CropGrownHandler.class,
                 CropHarvestPrepareEvent.class, CropHarvestPrepareHandler.class,
                 CropHarvestedEvent.class, CropHarvestedHandler.class,
                 CropRemoveEvent.class, CropRemoveHandler.class
@@ -113,6 +116,13 @@ class CropEventsZenTest {
                 "#loader crop_events_zen_test\n"
                         + "import mods.agricraft.Crops;\n"
                         + "import mods.agricraft.Plants;\n"
+                        + "Crops.onGrown(function(event) {\n"
+                        + "    event.crop.data.setString(\"grown_source\", event.source);\n"
+                        + "    event.crop.data.setInt(\"grown_from\", event.fromStage);\n"
+                        + "    event.crop.data.setInt(\"grown_to\", event.toStage);\n"
+                        + "    event.crop.data.setInt(\"grown_delta\", event.delta);\n"
+                        + "    event.crop.data.setBool(\"grown_mature\", event.becameMature);\n"
+                        + "});\n"
                         + "Crops.onHarvestPrepare(function(event) {\n"
                         + "    event.crop.data.setInt(\"global_seen\", event.crop.x);\n"
                         + "    event.modifiers.setHarvestTrials(\"global_extra\", \"ADD\", 1.0);\n"
@@ -141,6 +151,11 @@ class CropEventsZenTest {
                         + "    .onGrowthCheck(function(event) {\n"
                         + "        event.modifiers.setGrowthChance(\"fast\", \"SET\", 1.0);\n"
                         + "        event.growthStep = 2;\n"
+                        + "    })\n"
+                        + "    .onGrown(function(event) {\n"
+                        + "        event.crop.tooltips.set(\"status\", event.crop.data.getString(\"grown_source\", \"Missing\"));\n"
+                        + "        event.crop.data.setInt(\"grown_stage\", event.crop.stage);\n"
+                        + "        event.crop.setRenderStage(4);\n"
                         + "    })\n"
                         + "    .onHarvestPrepare(function(event) {\n"
                         + "        event.modifiers.setProductChance(\"secret\", \"unlock\", \"SET\", 1.0);\n"
@@ -196,6 +211,16 @@ class CropEventsZenTest {
         // Growth check advances by growthStep = 2
         crop.onGrowthTick();
         assertEquals(3, crop.getGrowthStage());
+        data = crop.snapshotScriptState().getCustomData();
+        assertEquals("NATURAL", data.getString("grown_source"));
+        assertEquals(1, data.getInteger("grown_from"));
+        assertEquals(3, data.getInteger("grown_to"));
+        assertEquals(2, data.getInteger("grown_delta"));
+        assertTrue(data.hasKey("grown_mature"));
+        assertFalse(data.getBoolean("grown_mature"));
+        assertEquals(3, data.getInteger("grown_stage"));
+        assertEquals("NATURAL", crop.snapshotScriptState().getTooltips().get("status"));
+        assertEquals(4, crop.getMappedRenderStage());
 
         // Harvest with Global (+1 trial -> 2 trials) + Plant (unlock secret 0 -> 1.0, resetStage = 2)
         crop.setGrowthStage(11);

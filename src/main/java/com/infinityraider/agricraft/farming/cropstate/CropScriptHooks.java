@@ -24,6 +24,8 @@ public final class CropScriptHooks {
 
         boolean hasAnyGrowthListeners();
 
+        boolean hasAnyGrownListeners();
+
         boolean hasAnyHarvestListeners();
 
         boolean hasAnyRemoveListeners();
@@ -46,6 +48,9 @@ public final class CropScriptHooks {
 
         GrowthCheckResult onGrowthCheck(TileEntityCrop crop, CropGrowthSource source,
                                         @Nullable EntityPlayer player, boolean baseFertile);
+
+        void onGrown(TileEntityCrop crop, CropGrowthSource source, @Nullable EntityPlayer player,
+                     int fromStage, int toStage, boolean becameMature);
 
         HarvestPrepareResult onHarvestPrepare(TileEntityCrop crop, CropHarvestSource source,
                                               @Nullable EntityPlayer player);
@@ -220,6 +225,7 @@ public final class CropScriptHooks {
         @Override public boolean hasAnyInteractListeners() { return false; }
         @Override public boolean hasAnyFertilizeListeners() { return false; }
         @Override public boolean hasAnyGrowthListeners() { return false; }
+        @Override public boolean hasAnyGrownListeners() { return false; }
         @Override public boolean hasAnyHarvestListeners() { return false; }
         @Override public boolean hasAnyRemoveListeners() { return false; }
 
@@ -246,6 +252,11 @@ public final class CropScriptHooks {
         public GrowthCheckResult onGrowthCheck(TileEntityCrop crop, CropGrowthSource source,
                                                @Nullable EntityPlayer player, boolean baseFertile) {
             return new GrowthCheckResult(false, baseFertile, 1, null);
+        }
+
+        @Override
+        public void onGrown(TileEntityCrop crop, CropGrowthSource source, @Nullable EntityPlayer player,
+                            int fromStage, int toStage, boolean becameMature) {
         }
 
         @Override
