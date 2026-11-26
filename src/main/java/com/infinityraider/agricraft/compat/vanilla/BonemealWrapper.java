@@ -6,6 +6,7 @@ import com.infinityraider.agricraft.api.v1.adapter.IAgriAdapter;
 import com.infinityraider.agricraft.api.v1.fertilizer.IAgriFertilizable;
 import com.infinityraider.agricraft.api.v1.fertilizer.IAgriFertilizer;
 import com.infinityraider.agricraft.api.v1.util.MethodResult;
+import com.infinityraider.agricraft.tiles.TileEntityCrop;
 import java.util.Optional;
 import java.util.Random;
 import net.minecraft.entity.player.EntityPlayer;
@@ -34,6 +35,18 @@ public class BonemealWrapper implements IAgriFertilizer, IAgriAdapter<IAgriFerti
 
     @Override
     public boolean applyFertilizer(EntityPlayer player, World world, BlockPos pos, IAgriFertilizable target, ItemStack stack, Random random) {
+        if (target instanceof TileEntityCrop) {
+            TileEntityCrop.FertilizeOutcome outcome = ((TileEntityCrop) target)
+                    .applyFertilizerWithContext(this, random, player, stack, "minecraft:bonemeal");
+            if (outcome.isApplied()) {
+                world.playEvent(2005, pos, 1); // Bonemeal particle effect. Last parameter (data) is num of particles.
+                if (outcome.shouldConsumeItem() && (player == null || !player.capabilities.isCreativeMode) && !stack.isEmpty()) {
+                    stack.setCount(stack.getCount() - 1);
+                }
+                return true;
+            }
+            return false;
+        }
         if (target.acceptsFertilizer(this) && target.onApplyFertilizer(this, random) == MethodResult.SUCCESS) {
             world.playEvent(2005, pos, 1); // Bonemeal particle effect. Last parameter (data) is num of particles.
             if (player == null || !player.capabilities.isCreativeMode) {

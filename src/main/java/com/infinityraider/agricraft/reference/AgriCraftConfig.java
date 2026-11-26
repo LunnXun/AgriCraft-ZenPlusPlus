@@ -151,7 +151,11 @@ public class AgriCraftConfig {
 
     public static WaterPadCompatMode getWaterPadCompatMode() {
         if (teaStoryPresent == null) {
-            teaStoryPresent = Loader.isModLoaded("teastory");
+            try {
+                teaStoryPresent = Loader.isModLoaded("teastory");
+            } catch (RuntimeException e) {
+                teaStoryPresent = false;
+            }
         }
         if (!teaStoryPresent) {
             return WaterPadCompatMode.NONE;

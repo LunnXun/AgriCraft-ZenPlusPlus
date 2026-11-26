@@ -23,7 +23,9 @@ final class PlantPatch {
     final Set<String> explicitSoils = new LinkedHashSet<>();
     final List<Consumer<List<AgriCondition>>> conditionOperations = new ArrayList<>();
     final Map<String, String> translations = new LinkedHashMap<>();
+    final List<CropEventRegistry.ListenerEntry> eventListeners = new ArrayList<>();
     boolean clearTranslations;
+    Boolean keepDataOnTrowel;
     String origin;
 
     String plantName;

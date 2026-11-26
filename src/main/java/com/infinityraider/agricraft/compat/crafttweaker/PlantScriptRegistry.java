@@ -13,16 +13,27 @@ import java.util.Map;
 import java.util.Set;
 
 public final class PlantScriptRegistry {
-    public static final PlantScriptRegistry INSTANCE = new PlantScriptRegistry(ScriptTransactionCoordinator.GLOBAL);
+    public static final PlantScriptRegistry INSTANCE = new PlantScriptRegistry(
+            ScriptTransactionCoordinator.GLOBAL, CropEventRegistry.INSTANCE);
 
     private final ScriptTransactionCoordinator coordinator;
+    private final CropEventRegistry eventRegistry;
 
     PlantScriptRegistry() {
         this(new ScriptTransactionCoordinator());
     }
 
     PlantScriptRegistry(ScriptTransactionCoordinator coordinator) {
+        this(coordinator, new CropEventRegistry(coordinator));
+    }
+
+    PlantScriptRegistry(ScriptTransactionCoordinator coordinator, CropEventRegistry eventRegistry) {
         this.coordinator = coordinator;
+        this.eventRegistry = eventRegistry;
+    }
+
+    CropEventRegistry getEventRegistry() {
+        return eventRegistry;
     }
 
     void begin(ScriptLoader loader, boolean syntax) {
@@ -70,6 +81,7 @@ public final class PlantScriptRegistry {
                 AgriPlant candidate = patch.apply(source).toPlant();
                 validate(candidate, patch);
                 plants.put(patch.id, candidate);
+                eventRegistry.registerPlantPatch(patch.id, patch.create, patch.eventListeners, patch.keepDataOnTrowel);
                 accepted++;
             } catch (RuntimeException e) {
                 log("Skipped invalid plant " + patch.id + origin(patch)

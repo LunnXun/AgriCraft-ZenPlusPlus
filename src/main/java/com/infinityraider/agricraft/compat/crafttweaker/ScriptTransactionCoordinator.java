@@ -72,6 +72,12 @@ final class ScriptTransactionCoordinator {
         committed.clear();
     }
 
+    void resetForTests() {
+        accepting = true;
+        transactions.clear();
+        committed.clear();
+    }
+
     boolean isAccepting() {
         return accepting;
     }

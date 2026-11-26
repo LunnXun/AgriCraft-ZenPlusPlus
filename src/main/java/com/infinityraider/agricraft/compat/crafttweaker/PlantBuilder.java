@@ -1,6 +1,13 @@
 package com.infinityraider.agricraft.compat.crafttweaker;
 
 import com.agricraft.agricore.plant.*;
+import com.infinityraider.agricraft.compat.crafttweaker.events.CropFertilizeHandler;
+import com.infinityraider.agricraft.compat.crafttweaker.events.CropGrowthCheckHandler;
+import com.infinityraider.agricraft.compat.crafttweaker.events.CropHarvestPrepareHandler;
+import com.infinityraider.agricraft.compat.crafttweaker.events.CropHarvestedHandler;
+import com.infinityraider.agricraft.compat.crafttweaker.events.CropInteractHandler;
+import com.infinityraider.agricraft.compat.crafttweaker.events.CropPlantHandler;
+import com.infinityraider.agricraft.compat.crafttweaker.events.CropRemoveHandler;
 import crafttweaker.CraftTweakerAPI;
 import crafttweaker.annotations.ZenRegister;
 import crafttweaker.api.item.IIngredient;
@@ -278,6 +285,53 @@ public final class PlantBuilder {
     @ZenMethod public PlantBuilder seedDropChance(double value) { if (validChance(value)) patch.seedDropChance = value; return this; }
     @ZenMethod public PlantBuilder seedDropBonus(double value) { if (validChance(value)) patch.seedDropBonus = value; return this; }
     @ZenMethod public PlantBuilder enabled(boolean value) { if (open()) patch.enabled = value; return this; }
+    @ZenMethod public PlantBuilder keepDataOnTrowel(boolean value) { if (open()) patch.keepDataOnTrowel = value; return this; }
+
+    @ZenMethod
+    public PlantBuilder onPlant(CropPlantHandler handler) {
+        return addEventListener(CropEventRegistry.EventKind.PLANT, handler);
+    }
+
+    @ZenMethod
+    public PlantBuilder onInteract(CropInteractHandler handler) {
+        return addEventListener(CropEventRegistry.EventKind.INTERACT, handler);
+    }
+
+    @ZenMethod
+    public PlantBuilder onFertilize(CropFertilizeHandler handler) {
+        return addEventListener(CropEventRegistry.EventKind.FERTILIZE, handler);
+    }
+
+    @ZenMethod
+    public PlantBuilder onGrowthCheck(CropGrowthCheckHandler handler) {
+        return addEventListener(CropEventRegistry.EventKind.GROWTH_CHECK, handler);
+    }
+
+    @ZenMethod
+    public PlantBuilder onHarvestPrepare(CropHarvestPrepareHandler handler) {
+        return addEventListener(CropEventRegistry.EventKind.HARVEST_PREPARE, handler);
+    }
+
+    @ZenMethod
+    public PlantBuilder onHarvested(CropHarvestedHandler handler) {
+        return addEventListener(CropEventRegistry.EventKind.HARVESTED, handler);
+    }
+
+    @ZenMethod
+    public PlantBuilder onRemove(CropRemoveHandler handler) {
+        return addEventListener(CropEventRegistry.EventKind.REMOVE, handler);
+    }
+
+    private PlantBuilder addEventListener(CropEventRegistry.EventKind kind, Object handler) {
+        if (!open()) return this;
+        if (handler == null) {
+            invalid("Event handler must not be null for " + kind);
+            return this;
+        }
+        String origin = CraftTweakerAPI.getScriptFileAndLine();
+        patch.eventListeners.add(new CropEventRegistry.ListenerEntry(kind, handler, origin, patch.id));
+        return this;
+    }
 
     @ZenMethod
     public PlantBuilder renderType(String value) {

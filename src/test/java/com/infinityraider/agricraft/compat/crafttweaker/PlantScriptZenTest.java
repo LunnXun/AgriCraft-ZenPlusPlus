@@ -25,6 +25,7 @@ class PlantScriptZenTest {
 
     @Test
     void registeredZenClassesCanCompileAndExecutePlantBuilders() {
+        ScriptTransactionCoordinator.GLOBAL.resetForTests();
         AgriCore.init(new AgriDefaultLog(), new AgriDefaultTranslator(), new AgriDefaultValidator(),
                 new AgriDefaultConverter(), new AgriDefaultConfig());
         PlantData existing = PlantData.defaults("example:existing_products");

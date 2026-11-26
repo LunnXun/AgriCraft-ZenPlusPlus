@@ -9,6 +9,8 @@ import com.infinityraider.agricraft.api.v1.items.IAgriRakeItem;
 import com.infinityraider.agricraft.api.v1.items.IAgriTrowelItem;
 import com.infinityraider.agricraft.api.v1.seed.AgriSeed;
 import com.infinityraider.agricraft.api.v1.util.MethodResult;
+import com.infinityraider.agricraft.farming.cropstate.CropRemoveReason;
+import com.infinityraider.agricraft.farming.cropstate.CropScriptHooks;
 import com.infinityraider.agricraft.init.AgriItems;
 import com.infinityraider.agricraft.items.ItemDebugger;
 import com.infinityraider.agricraft.reference.AgriCraftConfig;
@@ -121,6 +123,13 @@ public class BlockCrop extends BlockTileCustomRenderedBase<TileEntityCrop> imple
             return false;
         }
 
+        // Step 2.5. Fire script onInteract before all default handling and AgriCraft tools.
+        if (crop.hasSeed() && CropScriptHooks.get().hasAnyInteractListeners()) {
+            if (CropScriptHooks.get().onInteract(crop, player, hand, heldItem)) {
+                return true;
+            }
+        }
+
         // Step 3. If the player is not holding anything, then harvest the crop.
         if (heldItem.isEmpty()) {
             crop.onHarvest((stack) -> WorldHelper.spawnItemInWorld(world, pos, stack), player);
@@ -159,7 +168,7 @@ public class BlockCrop extends BlockTileCustomRenderedBase<TileEntityCrop> imple
 
         // Step 8. If held item is a seed, attempt to plant it in the crop.
         if (seed.isPresent()) {
-            if (crop.onApplySeeds(seed.get(), player) == MethodResult.SUCCESS) {
+            if (crop.onApplySeeds(seed.get(), player, heldItem) == MethodResult.SUCCESS) {
                 // Remove the consumed seed from the player's inventory.
                 // But only if the player was not in creative mode.
                 // For now we really don't care if the method fails,
@@ -338,6 +347,13 @@ public class BlockCrop extends BlockTileCustomRenderedBase<TileEntityCrop> imple
     @Override
     public void observedNeighborChange(IBlockState observerState, World world, BlockPos pos, Block changedBlock, BlockPos changedBlockPos) {
         if (!this.canBlockStay(world, pos)) {
+            if (!world.isRemote) {
+                Optional<TileEntityCrop> crop = this.getCrop(world, pos);
+                if (crop.isPresent()) {
+                    crop.get().onBroken(stack -> WorldHelper.spawnItemInWorld(world, pos, stack), null, CropRemoveReason.SOIL_LOST);
+                    return;
+                }
+            }
             this.dropBlockAsItem(world, pos, observerState, 0);
             world.removeTileEntity(pos);
             world.setBlockToAir(pos);

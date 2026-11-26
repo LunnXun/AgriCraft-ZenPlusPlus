@@ -26,6 +26,14 @@ public final class PlantStack {
         this.ingredient = ingredient;
     }
 
+    public static PlantStack of(IIngredient ingredient) {
+        return new PlantStack(ingredient);
+    }
+
+    public AgriStack resolveStack() {
+        return resolve();
+    }
+
     @ZenMethod
     public PlantStack ignoreMeta(boolean value) {
         ignoreMeta = value;

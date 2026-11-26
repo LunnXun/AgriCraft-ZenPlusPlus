@@ -9,11 +9,16 @@ import com.infinityraider.agricraft.api.v1.crop.IAgriCrop;
 import com.infinityraider.agricraft.api.v1.items.IAgriTrowelItem;
 import com.infinityraider.agricraft.api.v1.seed.AgriSeed;
 import com.infinityraider.agricraft.api.v1.util.MethodResult;
+import com.infinityraider.agricraft.farming.cropstate.CropInstanceState;
+import com.infinityraider.agricraft.farming.cropstate.CropPlantSource;
+import com.infinityraider.agricraft.farming.cropstate.CropRemoveReason;
+import com.infinityraider.agricraft.farming.cropstate.CropScriptHooks;
 import com.infinityraider.agricraft.init.AgriBlocks;
 import com.infinityraider.agricraft.items.tabs.AgriTabs;
 import com.infinityraider.agricraft.reference.AgriCraftConfig;
 import com.infinityraider.agricraft.reference.AgriNBT;
 import com.infinityraider.agricraft.reference.WaterPadCompatMode;
+import com.infinityraider.agricraft.tiles.TileEntityCrop;
 import com.infinityraider.agricraft.utility.StackHelper;
 import com.infinityraider.infinitylib.item.IItemWithModel;
 import com.infinityraider.infinitylib.item.ItemBase;
@@ -55,6 +60,13 @@ public class ItemTrowel extends ItemBase implements IAgriTrowelItem, IItemWithMo
     )
     public static int trowelDebuff = 1;
 
+    @AgriConfigurable(
+            category = AgriConfigCategory.TOOLS,
+            key = "Trowel Preserve Script Data",
+            comment = "If true, moving a crop with the trowel preserves its ZenScript customData, persistent modifiers, and tooltips by default."
+    )
+    public static boolean preserveScriptData = false;
+
     public ItemTrowel() {
         super("trowel");
         this.maxStackSize = 1;
@@ -95,14 +107,34 @@ public class ItemTrowel extends ItemBase implements IAgriTrowelItem, IItemWithMo
                 // Cross-crops cannot hold seeds, so the trowel cannot extract from or insert into them.
                 return EnumActionResult.FAIL;
             } else if (crop.hasSeed() && !trowel_seed.isPresent()) {
+                if (world.isRemote) {
+                    return EnumActionResult.SUCCESS;
+                }
                 final int growthstage = Math.max(0, crop.getGrowthStage() - trowelDebuff);
                 trowel_seed = Optional.ofNullable(crop.getSeed());
+                CropInstanceState preservedState = null;
+                if (trowel_seed.isPresent() && crop instanceof TileEntityCrop) {
+                    TileEntityCrop tile = (TileEntityCrop) crop;
+                    boolean keep = CropScriptHooks.get().shouldKeepDataOnTrowel(
+                            trowel_seed.get().getPlant().getId(), preserveScriptData);
+                    if (CropScriptHooks.get().hasAnyRemoveListeners()) {
+                        CropScriptHooks.get().onRemove(tile, CropRemoveReason.TROWEL, player);
+                    }
+                    if (keep && tile.hasScriptState()) {
+                        preservedState = tile.snapshotScriptState();
+                    }
+                }
                 crop.setSeed(null);
                 if (trowel_seed.isPresent()) {
                     NBTTagCompound tag = new NBTTagCompound();
                     tag.setString(AgriNBT.SEED, trowel_seed.get().getPlant().getId());
                     tag.setInteger(AgriNBT.LEVEL, growthstage);
                     trowel_seed.get().getStat().writeToNBT(tag);
+                    if (preservedState != null && !preservedState.isEmpty()) {
+                        NBTTagCompound stateTag = new NBTTagCompound();
+                        preservedState.writeFullNBT(stateTag);
+                        tag.setTag(CropInstanceState.NBT_TROWEL_STATE, stateTag);
+                    }
                     stack.setTagCompound(tag);
                     stack.setItemDamage(1);
                     return EnumActionResult.SUCCESS;
@@ -113,8 +145,20 @@ public class ItemTrowel extends ItemBase implements IAgriTrowelItem, IItemWithMo
                 if (world.isRemote) {
                     return EnumActionResult.SUCCESS;
                 }
-                if (crop.onApplySeeds(trowel_seed.get(), player) == MethodResult.SUCCESS) {
-                    final int growthstage = StackHelper.getTag(stack).getInteger(AgriNBT.LEVEL);
+                CropInstanceState carriedState = null;
+                NBTTagCompound trowelTag = StackHelper.getTag(stack);
+                if (trowelTag.hasKey(CropInstanceState.NBT_TROWEL_STATE, net.minecraftforge.common.util.Constants.NBT.TAG_COMPOUND)) {
+                    CropInstanceState loaded = new CropInstanceState();
+                    loaded.readFullNBT(trowelTag.getCompoundTag(CropInstanceState.NBT_TROWEL_STATE));
+                    if (!loaded.isEmpty()) {
+                        carriedState = loaded;
+                    }
+                }
+                MethodResult plantResult = (crop instanceof TileEntityCrop)
+                        ? ((TileEntityCrop) crop).onApplySeeds(trowel_seed.get(), player, CropPlantSource.TROWEL, stack, carriedState)
+                        : crop.onApplySeeds(trowel_seed.get(), player);
+                if (plantResult == MethodResult.SUCCESS) {
+                    final int growthstage = trowelTag.getInteger(AgriNBT.LEVEL);
                     crop.setGrowthStage(growthstage);
                     stack.setTagCompound(new NBTTagCompound());
                     stack.setItemDamage(0);

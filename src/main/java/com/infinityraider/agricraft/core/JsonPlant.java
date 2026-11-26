@@ -16,6 +16,8 @@ import com.infinityraider.agricraft.api.v1.stat.IAgriStat;
 import com.infinityraider.agricraft.api.v1.util.BlockRange;
 import com.infinityraider.agricraft.api.v1.util.FuzzyStack;
 import com.infinityraider.agricraft.farming.PlantStats;
+import com.infinityraider.agricraft.farming.cropstate.CropModifierPipeline;
+import com.infinityraider.agricraft.farming.cropstate.CropModifierStore;
 import com.infinityraider.agricraft.farming.growthrequirement.GrowthReqBuilder;
 import com.infinityraider.agricraft.init.AgriItems;
 import com.infinityraider.agricraft.reference.AgriNBT;
@@ -174,11 +176,44 @@ public class JsonPlant implements IAgriPlant {
 
     @Override
     public void getHarvestProducts(Consumer<ItemStack> products, IAgriCrop crop, IAgriStat stat, Random rand) {
-        this.plant.getProducts().getRandom(rand).stream()
-                .map(p -> p.toStack(FuzzyStack.class, rand))
-                .filter(Optional::isPresent)
-                .map(p -> p.get().toStack())
-                .forEach(products);
+        getHarvestProductsWithModifiers(products, rand, null, null);
+    }
+
+    public void getHarvestProductsWithModifiers(Consumer<ItemStack> products, Random rand,
+                                                @javax.annotation.Nullable CropModifierStore persistent,
+                                                @javax.annotation.Nullable CropModifierStore temporary) {
+        List<AgriProduct> all = this.plant.getProducts().getAll();
+        for (int i = 0; i < all.size(); i++) {
+            AgriProduct product = all.get(i);
+            double chance = CropModifierPipeline.evaluateProductChance(
+                    product.getChance(), product.getId(), i, persistent, temporary);
+            if (chance <= rand.nextDouble()) {
+                continue;
+            }
+            int baseAmount = product.getAmount(rand);
+            int amount = CropModifierPipeline.evaluateProductAmount(
+                    baseAmount, product.getId(), i, persistent, temporary);
+            if (amount <= 0) {
+                continue;
+            }
+            Optional<FuzzyStack> resolved = product.toStack(FuzzyStack.class, 1);
+            if (!resolved.isPresent()) {
+                continue;
+            }
+            ItemStack prototype = resolved.get().toStack();
+            if (prototype.isEmpty()) {
+                continue;
+            }
+            int maxStack = Math.max(1, prototype.getMaxStackSize());
+            int remaining = amount;
+            while (remaining > 0) {
+                int chunk = Math.min(remaining, maxStack);
+                ItemStack stack = prototype.copy();
+                stack.setCount(chunk);
+                products.accept(stack);
+                remaining -= chunk;
+            }
+        }
     }
 
     @Override

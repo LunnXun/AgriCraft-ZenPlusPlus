@@ -9,6 +9,7 @@ public final class ScriptRegistries {
         SoilScriptRegistry.INSTANCE.apply(AgriCore.getSoils(), false);
         PlantScriptRegistry.INSTANCE.apply(AgriCore.getPlants(), false);
         MutationScriptRegistry.INSTANCE.apply(AgriCore.getMutations(), false);
+        CropEventRegistry.INSTANCE.applyGlobal(false);
     }
 
     public static void applyFertilizersAndClose() {

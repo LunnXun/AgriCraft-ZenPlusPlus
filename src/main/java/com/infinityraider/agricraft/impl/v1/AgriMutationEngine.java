@@ -2,10 +2,13 @@ package com.infinityraider.agricraft.impl.v1;
 
 import com.agricraft.agricore.core.AgriCore;
 import com.google.common.base.Preconditions;
+import com.infinityraider.agricraft.api.v1.crop.IAgriCrop;
 import com.infinityraider.agricraft.api.v1.mutation.IAgriCrossStrategy;
 import com.infinityraider.agricraft.api.v1.mutation.IAgriMutationEngine;
+import com.infinityraider.agricraft.farming.cropstate.CropPlantSource;
 import com.infinityraider.agricraft.farming.mutation.MutateStrategy;
 import com.infinityraider.agricraft.farming.mutation.SpreadStrategy;
+import com.infinityraider.agricraft.tiles.TileEntityCrop;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -84,6 +87,28 @@ public final class AgriMutationEngine implements IAgriMutationEngine {
                 .filter(t -> value <= t.getFirst())
                 .map(t -> t.getSecond())
                 .findFirst();
+    }
+
+    @Override
+    public boolean attemptCross(@Nonnull IAgriCrop crop, @Nonnull Random rand) {
+        Preconditions.checkNotNull(crop, "You cannot mutate or spread a null crop! Why would you even try this‽");
+        Preconditions.checkNotNull(rand, "The mutation engine requires a non-null random instance to work!");
+        return rollStrategy(rand)
+                .map(strategy -> strategy.executeStrategy(crop, rand)
+                        .filter(crop::isFertile)
+                        .map(seed -> {
+                            if (crop instanceof TileEntityCrop) {
+                                CropPlantSource source = (strategy instanceof SpreadStrategy)
+                                        ? CropPlantSource.SPREAD
+                                        : CropPlantSource.MUTATION;
+                                return ((TileEntityCrop) crop).applyCrossSeed(seed, source);
+                            }
+                            crop.setCrossCrop(false);
+                            crop.setSeed(seed);
+                            return true;
+                        })
+                        .orElse(false))
+                .orElse(false);
     }
 
 }

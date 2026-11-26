@@ -14,7 +14,17 @@ import com.infinityraider.agricraft.api.v1.seed.AgriSeed;
 import com.infinityraider.agricraft.api.v1.soil.IAgriSoil;
 import com.infinityraider.agricraft.api.v1.stat.IAgriStat;
 import com.infinityraider.agricraft.api.v1.util.MethodResult;
+import com.infinityraider.agricraft.core.JsonPlant;
 import com.infinityraider.agricraft.farming.PlantStats;
+import com.infinityraider.agricraft.farming.cropstate.CropGrowthSource;
+import com.infinityraider.agricraft.farming.cropstate.CropHarvestSource;
+import com.infinityraider.agricraft.farming.cropstate.CropInstanceState;
+import com.infinityraider.agricraft.farming.cropstate.CropModifierPipeline;
+import com.infinityraider.agricraft.farming.cropstate.CropModifierStore;
+import com.infinityraider.agricraft.farming.cropstate.CropModifierTarget;
+import com.infinityraider.agricraft.farming.cropstate.CropPlantSource;
+import com.infinityraider.agricraft.farming.cropstate.CropRemoveReason;
+import com.infinityraider.agricraft.farming.cropstate.CropScriptHooks;
 import com.infinityraider.agricraft.init.AgriItems;
 import com.infinityraider.agricraft.reference.AgriCraftConfig;
 import com.infinityraider.agricraft.reference.AgriNBT;
@@ -22,6 +32,8 @@ import com.infinityraider.agricraft.reference.Constants;
 import com.infinityraider.infinitylib.block.tile.TileEntityBase;
 import com.infinityraider.infinitylib.utility.MessageUtil;
 import com.infinityraider.infinitylib.utility.debug.IDebuggable;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.Random;
 import java.util.function.Consumer;
@@ -38,6 +50,7 @@ import net.minecraft.util.EnumFacing;
 import net.minecraft.util.SoundCategory;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 
@@ -48,6 +61,72 @@ public class TileEntityCrop extends TileEntityBase implements IAgriCrop, IDebugg
     private AgriSeed seed;
     private int growthStage;
     private boolean crossCrop = false;
+    @Nullable
+    private CropInstanceState scriptState;
+    private transient boolean writingSyncTag = false;
+    private transient boolean brokenAlready = false;
+
+    public static final class FertilizeOutcome {
+        public static final FertilizeOutcome REJECTED = new FertilizeOutcome(false, false);
+
+        private final boolean applied;
+        private final boolean consumeItem;
+
+        public FertilizeOutcome(boolean applied, boolean consumeItem) {
+            this.applied = applied;
+            this.consumeItem = consumeItem;
+        }
+
+        public boolean isApplied() {
+            return applied;
+        }
+
+        public boolean shouldConsumeItem() {
+            return consumeItem;
+        }
+    }
+
+    private static final class HarvestExecution {
+        final boolean cancelled;
+        final int resetStage;
+        final List<ItemStack> drops;
+
+        HarvestExecution(boolean cancelled, int resetStage, List<ItemStack> drops) {
+            this.cancelled = cancelled;
+            this.resetStage = resetStage;
+            this.drops = drops;
+        }
+    }
+
+    public CropInstanceState snapshotScriptState() {
+        return this.scriptState == null ? new CropInstanceState() : this.scriptState.copy();
+    }
+
+    public boolean hasScriptState() {
+        return this.scriptState != null && !this.scriptState.isEmpty();
+    }
+
+    @Nullable
+    public CropModifierStore getPersistentModifiers() {
+        return this.scriptState == null ? null : this.scriptState.getModifiers();
+    }
+
+    public void commitScriptState(@Nullable CropInstanceState next) {
+        CropInstanceState previous = this.scriptState;
+        CropInstanceState normalized = (next == null || next.isEmpty()) ? null : next.copy();
+        boolean visualSame = previous == null
+                ? (normalized == null || !normalized.hasVisualState())
+                : previous.visualEquals(normalized);
+        boolean dataSame = previous == null
+                ? normalized == null
+                : previous.dataEquals(normalized);
+        this.scriptState = normalized;
+        if (!visualSame) {
+            this.markForUpdate();
+        } else if (!dataSame) {
+            this.markDirty();
+        }
+    }
 
     // =========================================================================
     // Event Methods
@@ -56,6 +135,11 @@ public class TileEntityCrop extends TileEntityBase implements IAgriCrop, IDebugg
     @Override
     @Nonnull
     public MethodResult onGrowthTick() {
+        return onGrowthTick(CropGrowthSource.NATURAL, null);
+    }
+
+    @Nonnull
+    public MethodResult onGrowthTick(@Nonnull CropGrowthSource source, @Nullable EntityPlayer player) {
         // If remote world, pass.
         if (this.isRemote()) {
             return MethodResult.PASS;
@@ -71,18 +155,61 @@ public class TileEntityCrop extends TileEntityBase implements IAgriCrop, IDebugg
         } else if (this.isMature()) {
             this.spread();
             return MethodResult.SUCCESS;
-        } else if ((this.seed.getPlant().getGrowthChanceBase() + this.seed.getStat().getGrowth() * this.seed.getPlant().getGrowthChanceBonus()) * AgriCraftConfig.growthMultiplier > this.getRandom().nextDouble()) {
-            this.applyGrowthTick();
-            return MethodResult.SUCCESS;
+        } else {
+            return tryGrowImmature(source, player);
+        }
+    }
+
+    private MethodResult tryGrowImmature(CropGrowthSource source, @Nullable EntityPlayer player) {
+        CropScriptHooks.Handler hooks = CropScriptHooks.get();
+        CropModifierStore persistent = this.getPersistentModifiers();
+        boolean hasGrowthHook = hooks.hasAnyGrowthListeners();
+        boolean hasGrowthMod = persistent != null && persistent.hasAnyForTarget(CropModifierTarget.GROWTH_CHANCE);
+
+        if (!hasGrowthHook && !hasGrowthMod) {
+            if ((this.seed.getPlant().getGrowthChanceBase()
+                    + this.seed.getStat().getGrowth() * this.seed.getPlant().getGrowthChanceBonus())
+                    * AgriCraftConfig.growthMultiplier > this.getRandom().nextDouble()) {
+                this.applyGrowthTick();
+                return MethodResult.SUCCESS;
+            }
+            return MethodResult.FAIL;
         }
 
-        // The method has failed.
+        boolean baseFertile = this.isFertile();
+        CropScriptHooks.GrowthCheckResult check = hasGrowthHook
+                ? hooks.onGrowthCheck(this, source, player, baseFertile)
+                : new CropScriptHooks.GrowthCheckResult(false, baseFertile, 1, null);
+        if (check.isCancelled() || !check.isFertile() || check.getGrowthStep() <= 0) {
+            return MethodResult.FAIL;
+        }
+
+        double baseChance = this.seed.getPlant().getGrowthChanceBase()
+                + this.seed.getStat().getGrowth() * this.seed.getPlant().getGrowthChanceBonus();
+        double effectiveChance = CropModifierPipeline.evaluateChance(
+                baseChance, CropModifierTarget.GROWTH_CHANCE, this.getPersistentModifiers(), check.getTemporaryModifiers());
+        if (effectiveChance * AgriCraftConfig.growthMultiplier > this.getRandom().nextDouble()) {
+            this.setGrowthStage(this.growthStage + check.getGrowthStep());
+            return MethodResult.SUCCESS;
+        }
         return MethodResult.FAIL;
     }
 
     @Override
     @Nonnull
     public MethodResult onApplySeeds(@Nonnull AgriSeed seed, @Nullable EntityPlayer player) {
+        return onApplySeeds(seed, player, inferPlantSource(player), null, null);
+    }
+
+    @Nonnull
+    public MethodResult onApplySeeds(@Nonnull AgriSeed seed, @Nullable EntityPlayer player, @Nullable ItemStack seedStack) {
+        return onApplySeeds(seed, player, inferPlantSource(player), seedStack, null);
+    }
+
+    @Nonnull
+    public MethodResult onApplySeeds(@Nonnull AgriSeed seed, @Nullable EntityPlayer player,
+                                     @Nonnull CropPlantSource source, @Nullable ItemStack seedStack,
+                                     @Nullable CropInstanceState initialState) {
         // Ensure seed is valid.
         Preconditions.checkNotNull(seed, "`7Cannot apply a null seed!`r");
 
@@ -108,10 +235,31 @@ public class TileEntityCrop extends TileEntityBase implements IAgriCrop, IDebugg
         } else if (!requirement.hasValidConditions(world, pos)) {
             failure = "agricraft_message.unmetConditions";
         } else {
-            return this.setSeed(seed) ? MethodResult.SUCCESS : MethodResult.FAIL;
+            CropInstanceState finalState = initialState;
+            if (CropScriptHooks.get().hasAnyPlantListeners()) {
+                CropScriptHooks.PlantResult plantResult = CropScriptHooks.get()
+                        .onPlant(this, seed, source, player, seedStack, initialState);
+                if (plantResult.isCancelled()) {
+                    return MethodResult.FAIL;
+                }
+                finalState = plantResult.getCommittedState();
+            }
+            return this.setSeedWithState(seed, finalState) ? MethodResult.SUCCESS : MethodResult.FAIL;
         }
         MessageUtil.messagePlayer(player, "`7" + AgriCore.getTranslator().translate(failure) + "`r");
         return MethodResult.FAIL;
+    }
+
+    private static CropPlantSource inferPlantSource(@Nullable EntityPlayer player) {
+        return (player == null || player instanceof FakePlayer)
+                ? CropPlantSource.AUTOMATED
+                : CropPlantSource.PLAYER;
+    }
+
+    private static CropHarvestSource inferHarvestSource(@Nullable EntityPlayer player) {
+        return (player == null || player instanceof FakePlayer)
+                ? CropHarvestSource.AUTOMATED
+                : CropHarvestSource.HARVEST;
     }
 
     @Override
@@ -137,6 +285,12 @@ public class TileEntityCrop extends TileEntityBase implements IAgriCrop, IDebugg
     @Override
     @Nonnull
     public MethodResult onBroken(@Nonnull Consumer<ItemStack> consumer, @Nullable EntityPlayer player) {
+        return onBroken(consumer, player, CropRemoveReason.BREAK);
+    }
+
+    @Nonnull
+    public MethodResult onBroken(@Nonnull Consumer<ItemStack> consumer, @Nullable EntityPlayer player,
+                                 @Nonnull CropRemoveReason reason) {
         // Verify the consumer is not null.
         Preconditions.checkNotNull(consumer);
 
@@ -145,9 +299,19 @@ public class TileEntityCrop extends TileEntityBase implements IAgriCrop, IDebugg
             return MethodResult.PASS;
         }
 
+        if (this.brokenAlready) {
+            return MethodResult.PASS;
+        }
+        this.brokenAlready = true;
+
+        CropScriptHooks.RemoveResult removeResult = CropScriptHooks.RemoveResult.EMPTY;
+        if (this.hasSeed() && CropScriptHooks.get().hasAnyRemoveListeners()) {
+            removeResult = CropScriptHooks.get().onRemove(this, reason, player);
+        }
+
         // Drop drops if should drop.
         if (player == null || !player.isCreative()) {
-            this.getDrops(consumer, true, true, true);
+            this.collectDrops(consumer, CropHarvestSource.BREAK, player, true, true, true, removeResult);
         }
 
         // Remove the block.
@@ -167,6 +331,13 @@ public class TileEntityCrop extends TileEntityBase implements IAgriCrop, IDebugg
     // <editor-fold>
     // =========================================================================
     public void getDrops(@Nonnull Consumer<ItemStack> consumer, boolean includeCropSticks, boolean includeSeeds, boolean includeProducts) {
+        collectDrops(consumer, CropHarvestSource.BREAK, null, includeCropSticks, includeSeeds, includeProducts,
+                CropScriptHooks.RemoveResult.EMPTY);
+    }
+
+    private void collectDrops(@Nonnull Consumer<ItemStack> consumer, @Nonnull CropHarvestSource harvestSource,
+                              @Nullable EntityPlayer player, boolean includeCropSticks, boolean includeSeeds,
+                              boolean includeProducts, @Nonnull CropScriptHooks.RemoveResult removeResult) {
         // Check that the consumer is not null.
         Preconditions.checkNotNull(consumer);
 
@@ -175,15 +346,69 @@ public class TileEntityCrop extends TileEntityBase implements IAgriCrop, IDebugg
             consumer.accept(new ItemStack(AgriItems.getInstance().CROPS, this.isCrossCrop() ? 2 : 1));
         }
         if (this.hasSeed()) {
-            if (includeSeeds && this.seed.getPlant().getSeedDropChanceBase() + this.growthStage * this.seed.getPlant().getSeedDropChanceBonus() > this.getRandom().nextDouble()) {
-                consumer.accept(this.getSeed().toStack());
+            if (includeSeeds) {
+                double baseSeedChance = this.seed.getPlant().getSeedDropChanceBase()
+                        + this.growthStage * this.seed.getPlant().getSeedDropChanceBonus();
+                double effectiveSeedChance = CropModifierPipeline.evaluateChance(
+                        baseSeedChance, CropModifierTarget.SEED_DROP_CHANCE,
+                        this.getPersistentModifiers(), removeResult.getTemporaryModifiers());
+                if (effectiveSeedChance > this.getRandom().nextDouble()) {
+                    ItemStack seedStack = this.getSeed().toStack();
+                    applyExplicitSeedDropNbt(seedStack, removeResult.getSeedDropExtraNbt());
+                    consumer.accept(seedStack);
+                }
             }
             if (includeProducts && this.isMature()) {
-                for (int trials = (this.seed.getStat().getGain() + 3) / 3; trials > 0; trials--) {
-                    this.seed.getPlant().getHarvestProducts(consumer, this, this.seed.getStat(), this.getRandom());
+                HarvestExecution exec = collectHarvestProducts(harvestSource, player);
+                if (!exec.cancelled) {
+                    exec.drops.forEach(consumer);
+                    if (CropScriptHooks.get().hasAnyHarvestListeners()) {
+                        CropScriptHooks.get().onHarvested(this, harvestSource, player, exec.drops, 0);
+                    }
                 }
             }
         }
+    }
+
+    private static void applyExplicitSeedDropNbt(ItemStack seedStack, @Nullable NBTTagCompound extraNbt) {
+        if (extraNbt == null || extraNbt.isEmpty() || seedStack.isEmpty()) {
+            return;
+        }
+        NBTTagCompound tag = seedStack.hasTagCompound() ? seedStack.getTagCompound().copy() : new NBTTagCompound();
+        for (String key : extraNbt.getKeySet()) {
+            tag.setTag(key, extraNbt.getTag(key).copy());
+        }
+        seedStack.setTagCompound(tag);
+    }
+
+    private HarvestExecution collectHarvestProducts(CropHarvestSource source, @Nullable EntityPlayer player) {
+        CropScriptHooks.HarvestPrepareResult prepare = CropScriptHooks.get().hasAnyHarvestListeners()
+                ? CropScriptHooks.get().onHarvestPrepare(this, source, player)
+                : CropScriptHooks.HarvestPrepareResult.DEFAULT;
+        if (prepare.isCancelled()) {
+            return new HarvestExecution(true, prepare.getResetStage(), java.util.Collections.emptyList());
+        }
+
+        CropModifierStore persistent = this.getPersistentModifiers();
+        CropModifierStore temporary = prepare.getTemporaryModifiers();
+        int baseTrials = (this.seed.getStat().getGain() + 3) / 3;
+        int trials = CropModifierPipeline.evaluateHarvestTrials(baseTrials, persistent, temporary);
+        List<ItemStack> drops = new ArrayList<>();
+        IAgriPlant plant = this.seed.getPlant();
+        Random rand = this.getRandom();
+        for (int t = 0; t < trials; t++) {
+            if (plant instanceof JsonPlant) {
+                ((JsonPlant) plant).getHarvestProductsWithModifiers(drops::add, rand, persistent, temporary);
+            } else {
+                plant.getHarvestProducts(drops::add, this, this.seed.getStat(), rand);
+            }
+        }
+        for (ItemStack extra : prepare.getExtraDrops()) {
+            if (extra != null && !extra.isEmpty()) {
+                drops.add(extra.copy());
+            }
+        }
+        return new HarvestExecution(false, prepare.getResetStage(), drops);
     }
 
     // =========================================================================
@@ -222,8 +447,16 @@ public class TileEntityCrop extends TileEntityBase implements IAgriCrop, IDebugg
      */
     @Override
     public boolean setSeed(@Nullable AgriSeed seed) {
-        // Check if the new value is already equal to the current seed. (I.e. same plant and same stats.)
-        if (Objects.equal(this.seed, seed)) {
+        return setSeedWithState(seed, null);
+    }
+
+    public boolean setSeedWithState(@Nullable AgriSeed seed, @Nullable CropInstanceState initialState) {
+        CropInstanceState normalized = (seed == null || initialState == null || initialState.isEmpty())
+                ? null : initialState.copy();
+        // Check if the new value is already equal to the current seed and state.
+        if (Objects.equal(this.seed, seed)
+                && ((this.scriptState == null && normalized == null)
+                || (this.scriptState != null && this.scriptState.dataEquals(normalized)))) {
             // No change to make.
             return false;
         }
@@ -234,10 +467,54 @@ public class TileEntityCrop extends TileEntityBase implements IAgriCrop, IDebugg
         // Reset the growth stage.
         this.growthStage = 0;
 
+        // Replace or clear single-crop script state.
+        this.scriptState = normalized;
+
         // Mark the tile for an update.
         this.markForUpdate();
 
         // Finally report that a change and an update did occur.
+        return true;
+    }
+
+    public boolean applyMutatedSeed(@Nonnull AgriSeed mutatedSeed) {
+        return applyCrossSeed(mutatedSeed, CropPlantSource.MUTATION);
+    }
+
+    public boolean applyCrossSeed(@Nonnull AgriSeed crossedSeed, @Nonnull CropPlantSource source) {
+        if (this.isRemote()) return false;
+        CropInstanceState finalState = null;
+        if (CropScriptHooks.get().hasAnyPlantListeners()) {
+            CropScriptHooks.PlantResult result = CropScriptHooks.get()
+                    .onPlant(this, crossedSeed, source, null, null, null);
+            if (result.isCancelled()) {
+                return false;
+            }
+            finalState = result.getCommittedState();
+        }
+        this.setCrossCrop(false);
+        this.setSeedWithState(crossedSeed, finalState);
+        return true;
+    }
+
+    public boolean applySpreadSeed(@Nonnull AgriSeed incoming, boolean overtake) {
+        if (this.isRemote()) return false;
+        CropInstanceState finalState = null;
+        if (CropScriptHooks.get().hasAnyPlantListeners()) {
+            CropScriptHooks.PlantResult result = CropScriptHooks.get()
+                    .onPlant(this, incoming, CropPlantSource.SPREAD, null, null, null);
+            if (result.isCancelled()) {
+                return false;
+            }
+            finalState = result.getCommittedState();
+        }
+        if (overtake && this.hasSeed() && CropScriptHooks.get().hasAnyRemoveListeners()) {
+            CropScriptHooks.get().onRemove(this, CropRemoveReason.OVERTAKE, null);
+        }
+        if (overtake) {
+            this.setCrossCrop(false);
+        }
+        this.setSeedWithState(incoming, finalState);
         return true;
     }
 
@@ -375,8 +652,18 @@ public class TileEntityCrop extends TileEntityBase implements IAgriCrop, IDebugg
         // Attempt to spawn plant.
         for (IAgriPlant p : AgriApi.getPlantRegistry().all()) {
             if (p.getSpawnChance() > this.getRandom().nextDouble() && this.isFertile(p)) {
+                AgriSeed spawned = new AgriSeed(p, new PlantStats());
+                CropInstanceState finalState = null;
+                if (CropScriptHooks.get().hasAnyPlantListeners()) {
+                    CropScriptHooks.PlantResult result = CropScriptHooks.get()
+                            .onPlant(this, spawned, CropPlantSource.SPAWN, null, null, null);
+                    if (result.isCancelled()) {
+                        continue;
+                    }
+                    finalState = result.getCommittedState();
+                }
                 this.setCrossCrop(false);
-                this.setSeed(new AgriSeed(p, new PlantStats()));
+                this.setSeedWithState(spawned, finalState);
                 return true;
             }
         }
@@ -422,14 +709,26 @@ public class TileEntityCrop extends TileEntityBase implements IAgriCrop, IDebugg
                     continue;
                 }
                 if (plant.getGrowthRequirement().hasValidSoil(world, crop.getCropPos())) {
-                    crop.setSeed(source);
-                    return true;
+                    if (crop instanceof TileEntityCrop) {
+                        if (((TileEntityCrop) crop).applySpreadSeed(source, false)) {
+                            return true;
+                        }
+                    } else {
+                        crop.setSeed(source);
+                        return true;
+                    }
                 }
             } else if (canOvertake(source, other, random)
                     && plant.getGrowthRequirement().hasValidSoil(world, crop.getCropPos())) {
-                crop.setCrossCrop(false);
-                crop.setSeed(source);
-                return true;
+                if (crop instanceof TileEntityCrop) {
+                    if (((TileEntityCrop) crop).applySpreadSeed(source, true)) {
+                        return true;
+                    }
+                } else {
+                    crop.setCrossCrop(false);
+                    crop.setSeed(source);
+                    return true;
+                }
             }
         }
 
@@ -475,22 +774,49 @@ public class TileEntityCrop extends TileEntityBase implements IAgriCrop, IDebugg
     @Override
     @Nonnull
     public MethodResult onApplyFertilizer(@Nullable IAgriFertilizer fertilizer, @Nonnull Random rand) {
-        // Validate
         Preconditions.checkNotNull(rand);
-
-        // Do stuff
         if (this.isRemote()) {
-            // The client doesn't need to do anything special.
             return MethodResult.PASS;
-        } else if (!this.acceptsFertilizer(fertilizer)) {
-            // This method has been called in error. Make a note and block the tick.
-            AgriCore.getCoreLogger().warn("onApplyFertilizer should not be called if acceptFertilizer is false!");
-            return MethodResult.FAIL;
-        } else {
-            // The regular growth tick method handles the rest, now that the special cases have been filtered out.
-            this.onGrowthTick();
-            return MethodResult.SUCCESS;
         }
+        FertilizeOutcome outcome = applyFertilizerWithContext(fertilizer, rand, null, null, null);
+        return outcome.isApplied() ? MethodResult.SUCCESS : MethodResult.FAIL;
+    }
+
+    @Nonnull
+    public FertilizeOutcome applyFertilizerWithContext(@Nullable IAgriFertilizer fertilizer, @Nonnull Random rand,
+                                                       @Nullable EntityPlayer player,
+                                                       @Nullable ItemStack fertilizerStack,
+                                                       @Nullable String fertilizerId) {
+        Preconditions.checkNotNull(rand);
+        if (this.isRemote() || fertilizer == null) {
+            return FertilizeOutcome.REJECTED;
+        }
+        if (this.crossCrop || !this.hasSeed()) {
+            if (!this.acceptsFertilizer(fertilizer)) {
+                return FertilizeOutcome.REJECTED;
+            }
+            this.onGrowthTick(CropGrowthSource.FERTILIZER, player);
+            return new FertilizeOutcome(true, true);
+        }
+
+        boolean defaultAllowed = this.seed.getPlant().isFertilizable();
+        if (!CropScriptHooks.get().hasAnyFertilizeListeners()) {
+            if (!defaultAllowed) {
+                return FertilizeOutcome.REJECTED;
+            }
+            this.onGrowthTick(CropGrowthSource.FERTILIZER, player);
+            return new FertilizeOutcome(true, true);
+        }
+
+        CropScriptHooks.FertilizeResult result = CropScriptHooks.get().onFertilize(
+                this, fertilizer, player, fertilizerStack, fertilizerId, defaultAllowed);
+        if (result.isCancelled() || !result.isAllowed()) {
+            return FertilizeOutcome.REJECTED;
+        }
+        if (!result.isSkipDefaultGrowth()) {
+            this.onGrowthTick(CropGrowthSource.FERTILIZER, player);
+        }
+        return new FertilizeOutcome(true, result.isConsumeItem());
     }
 
     // =========================================================================
@@ -511,8 +837,16 @@ public class TileEntityCrop extends TileEntityBase implements IAgriCrop, IDebugg
             }
             return MethodResult.SUCCESS;
         } else if (this.canBeHarvested()) {
-            this.getDrops(consumer, false, false, true);
-            this.setGrowthStage(0);
+            CropHarvestSource source = inferHarvestSource(player);
+            HarvestExecution exec = collectHarvestProducts(source, player);
+            if (exec.cancelled) {
+                return MethodResult.FAIL;
+            }
+            this.setGrowthStage(exec.resetStage);
+            if (CropScriptHooks.get().hasAnyHarvestListeners()) {
+                CropScriptHooks.get().onHarvested(this, source, player, exec.drops, this.growthStage);
+            }
+            exec.drops.forEach(consumer);
             return MethodResult.SUCCESS;
         } else {
             return MethodResult.PASS;
@@ -528,7 +862,11 @@ public class TileEntityCrop extends TileEntityBase implements IAgriCrop, IDebugg
         Preconditions.checkNotNull(consumer);
         // Actually do something.
         if (!this.isRemote() && this.canBeRaked()) {
-            this.getDrops(consumer, false, AgriCraftConfig.enableRakingSeedDrops, AgriCraftConfig.enableRakingItemDrops);
+            CropScriptHooks.RemoveResult removeResult = CropScriptHooks.get().hasAnyRemoveListeners()
+                    ? CropScriptHooks.get().onRemove(this, CropRemoveReason.RAKE, player)
+                    : CropScriptHooks.RemoveResult.EMPTY;
+            this.collectDrops(consumer, CropHarvestSource.RAKE, player, false,
+                    AgriCraftConfig.enableRakingSeedDrops, AgriCraftConfig.enableRakingItemDrops, removeResult);
             this.setSeed(null);
             return true;
         } else {
@@ -540,6 +878,16 @@ public class TileEntityCrop extends TileEntityBase implements IAgriCrop, IDebugg
     // Other
     // =========================================================================
     @Override
+    public NBTTagCompound getUpdateTag() {
+        this.writingSyncTag = true;
+        try {
+            return super.getUpdateTag();
+        } finally {
+            this.writingSyncTag = false;
+        }
+    }
+
+    @Override
     public void writeTileNBT(@Nonnull NBTTagCompound tag) {
         Preconditions.checkNotNull(tag);
         tag.setBoolean(AgriNBT.CROSS_CROP, crossCrop);
@@ -547,6 +895,13 @@ public class TileEntityCrop extends TileEntityBase implements IAgriCrop, IDebugg
         if (this.hasSeed()) {
             this.getSeed().getStat().writeToNBT(tag);
             tag.setString(AgriNBT.SEED, this.getSeed().getPlant().getId());
+        }
+        if (this.scriptState != null) {
+            if (this.writingSyncTag) {
+                this.scriptState.writeSyncNBT(tag);
+            } else if (!this.scriptState.isEmpty()) {
+                this.scriptState.writeFullNBT(tag);
+            }
         }
     }
 
@@ -562,6 +917,9 @@ public class TileEntityCrop extends TileEntityBase implements IAgriCrop, IDebugg
         }
         this.growthStage = tag.getInteger(AgriNBT.META);
         this.crossCrop = tag.getBoolean(AgriNBT.CROSS_CROP);
+        CropInstanceState loaded = new CropInstanceState();
+        loaded.readFullNBT(tag);
+        this.scriptState = loaded.isEmpty() ? null : loaded;
     }
 
     /**
@@ -672,6 +1030,9 @@ public class TileEntityCrop extends TileEntityBase implements IAgriCrop, IDebugg
             }
             //Add the fertility information.
             information.accept(AgriCore.getTranslator().translate(this.isFertile() ? "agricraft_tooltip.fertile" : "agricraft_tooltip.notFertile"));
+            if (this.scriptState != null && this.scriptState.hasVisualState()) {
+                this.scriptState.getTooltipsView().values().forEach(information);
+            }
         } else {
             information.accept(AgriCore.getTranslator().translate("agricraft_tooltip.empty"));
         }

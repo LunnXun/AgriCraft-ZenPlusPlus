@@ -4,6 +4,7 @@ import com.infinityraider.agricraft.api.v1.fertilizer.IAgriFertilizable;
 import com.infinityraider.agricraft.api.v1.fertilizer.IAgriFertilizer;
 import com.infinityraider.agricraft.api.v1.util.FuzzyStack;
 import com.infinityraider.agricraft.api.v1.util.MethodResult;
+import com.infinityraider.agricraft.tiles.TileEntityCrop;
 import java.util.Optional;
 import java.util.Random;
 import net.minecraft.entity.player.EntityPlayer;
@@ -37,6 +38,18 @@ final class ScriptedFertilizer implements IAgriFertilizer, com.infinityraider.ag
     @Override
     public boolean applyFertilizer(EntityPlayer player, World world, BlockPos pos, IAgriFertilizable target,
                                    ItemStack stack, Random random) {
+        if (target instanceof TileEntityCrop) {
+            TileEntityCrop.FertilizeOutcome outcome = ((TileEntityCrop) target)
+                    .applyFertilizerWithContext(this, random, player, stack, id);
+            if (outcome.isApplied()) {
+                if ("bonemeal".equals(particle)) world.playEvent(2005, pos, 1);
+                if (outcome.shouldConsumeItem() && (player == null || !player.capabilities.isCreativeMode) && !stack.isEmpty()) {
+                    stack.setCount(Math.max(0, stack.getCount() - Math.min(consume, stack.getCount())));
+                }
+                return true;
+            }
+            return false;
+        }
         if (target.acceptsFertilizer(this) && target.onApplyFertilizer(this, random) == MethodResult.SUCCESS) {
             if ("bonemeal".equals(particle)) world.playEvent(2005, pos, 1);
             if (player == null || !player.capabilities.isCreativeMode) {
