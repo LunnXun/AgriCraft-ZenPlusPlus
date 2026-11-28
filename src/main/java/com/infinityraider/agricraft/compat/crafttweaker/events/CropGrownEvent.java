@@ -3,6 +3,7 @@ package com.infinityraider.agricraft.compat.crafttweaker.events;
 import com.infinityraider.agricraft.compat.crafttweaker.CraftTweakerAdapters;
 import com.infinityraider.agricraft.compat.crafttweaker.crop.CropContext;
 import com.infinityraider.agricraft.farming.cropstate.CropGrowthSource;
+import crafttweaker.annotations.ZenDoc;
 import crafttweaker.annotations.ZenRegister;
 import crafttweaker.api.player.IPlayer;
 import javax.annotation.Nullable;
@@ -12,6 +13,7 @@ import stanhebben.zenscript.annotations.ZenGetter;
 
 @ZenRegister
 @ZenClass("mods.agricraft.events.CropGrownEvent")
+@ZenDoc("Event fired after a crop advances in growth stage.\nProperty 'source' values: NATURAL, FERTILIZER.")
 public final class CropGrownEvent {
     private final CropContext crop;
     private final CropGrowthSource source;

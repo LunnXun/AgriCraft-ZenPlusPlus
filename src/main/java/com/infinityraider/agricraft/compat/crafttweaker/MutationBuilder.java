@@ -1,12 +1,14 @@
 package com.infinityraider.agricraft.compat.crafttweaker;
 
 import crafttweaker.CraftTweakerAPI;
+import crafttweaker.annotations.ZenDoc;
 import crafttweaker.annotations.ZenRegister;
 import stanhebben.zenscript.annotations.ZenClass;
 import stanhebben.zenscript.annotations.ZenMethod;
 
 @ZenRegister
 @ZenClass("mods.agricraft.MutationBuilder")
+@ZenDoc("Fluent builder for defining or modifying a crop mutation during startup. Must finish with .register().")
 public final class MutationBuilder {
     private final MutationPatch patch;
     private final MutationScriptRegistry registry;
@@ -25,20 +27,33 @@ public final class MutationBuilder {
         }
     }
 
-    @ZenMethod public MutationBuilder child(String id) { if (text(id)) patch.child = id; return this; }
-    @ZenMethod public MutationBuilder parents(String parent1, String parent2) {
+    @ZenMethod
+    @ZenDoc("Sets the child plant id produced by this mutation.")
+    public MutationBuilder child(String id) { if (text(id)) patch.child = id; return this; }
+
+    @ZenMethod
+    @ZenDoc("Sets the two parent plant ids required for this mutation.")
+    public MutationBuilder parents(String parent1, String parent2) {
         if (text(parent1) && text(parent2)) { patch.parent1 = parent1; patch.parent2 = parent2; }
         return this;
     }
-    @ZenMethod public MutationBuilder chance(double value) {
+
+    @ZenMethod
+    @ZenDoc("Sets the mutation probability (0.0 to 1.0).")
+    public MutationBuilder chance(double value) {
         if (!open()) return this;
         if (!Double.isFinite(value) || value < 0 || value > 1) invalid("Probability must be between 0 and 1");
         else patch.chance = value;
         return this;
     }
-    @ZenMethod public MutationBuilder enabled(boolean value) { if (open()) patch.enabled = value; return this; }
 
-    @ZenMethod public void register() {
+    @ZenMethod
+    @ZenDoc("Enables or disables this mutation.")
+    public MutationBuilder enabled(boolean value) { if (open()) patch.enabled = value; return this; }
+
+    @ZenMethod
+    @ZenDoc("Finalizes and submits this mutation definition or patch.")
+    public void register() {
         if (!open()) return;
         closed = true;
         patch.origin = CraftTweakerAPI.getScriptFileAndLine();

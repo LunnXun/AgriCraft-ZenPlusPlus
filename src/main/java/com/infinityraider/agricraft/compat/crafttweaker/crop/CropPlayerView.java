@@ -1,6 +1,7 @@
 package com.infinityraider.agricraft.compat.crafttweaker.crop;
 
 import com.infinityraider.agricraft.compat.crafttweaker.CraftTweakerAdapters;
+import crafttweaker.annotations.ZenDoc;
 import crafttweaker.annotations.ZenRegister;
 import crafttweaker.api.data.IData;
 import crafttweaker.api.player.IPlayer;
@@ -12,6 +13,7 @@ import stanhebben.zenscript.annotations.ZenGetter;
 
 @ZenRegister
 @ZenClass("mods.agricraft.crop.CropPlayerView")
+@ZenDoc("Read-only view of a nearby player returned by CropContext.nearestPlayer(...) or nearbyPlayers(...).\nExposes player, name, uuid, distance, fake, nbt, and forgeData properties.")
 public final class CropPlayerView {
     private final EntityPlayer player;
     private final double distance;

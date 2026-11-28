@@ -5,6 +5,7 @@ import com.infinityraider.agricraft.compat.crafttweaker.crop.CropContext;
 import com.infinityraider.agricraft.compat.crafttweaker.crop.CropModifiers;
 import com.infinityraider.agricraft.farming.cropstate.CropGrowthSource;
 import com.infinityraider.agricraft.farming.cropstate.CropModifierStore;
+import crafttweaker.annotations.ZenDoc;
 import crafttweaker.annotations.ZenRegister;
 import crafttweaker.api.player.IPlayer;
 import javax.annotation.Nullable;
@@ -16,6 +17,7 @@ import stanhebben.zenscript.annotations.ZenSetter;
 
 @ZenRegister
 @ZenClass("mods.agricraft.events.CropGrowthCheckEvent")
+@ZenDoc("Event fired before a crop attempts to grow; can be canceled or adjusted.\nProperty 'source' values: NATURAL, FERTILIZER. Use 'modifiers' for temporary single-tick modifiers.")
 public final class CropGrowthCheckEvent {
     private final CropContext crop;
     private final CropGrowthSource source;
@@ -99,6 +101,7 @@ public final class CropGrowthCheckEvent {
     }
 
     @ZenMethod
+    @ZenDoc("Cancels this growth attempt.")
     public void cancel() {
         this.canceled = true;
     }

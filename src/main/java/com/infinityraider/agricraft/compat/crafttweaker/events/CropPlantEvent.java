@@ -3,6 +3,7 @@ package com.infinityraider.agricraft.compat.crafttweaker.events;
 import com.infinityraider.agricraft.compat.crafttweaker.CraftTweakerAdapters;
 import com.infinityraider.agricraft.compat.crafttweaker.crop.CropContext;
 import com.infinityraider.agricraft.farming.cropstate.CropPlantSource;
+import crafttweaker.annotations.ZenDoc;
 import crafttweaker.annotations.ZenRegister;
 import crafttweaker.api.item.IItemStack;
 import crafttweaker.api.player.IPlayer;
@@ -16,6 +17,7 @@ import stanhebben.zenscript.annotations.ZenSetter;
 
 @ZenRegister
 @ZenClass("mods.agricraft.events.CropPlantEvent")
+@ZenDoc("Event fired before a seed is planted on crop sticks; can be canceled.\nProperty 'source' values: PLAYER, AUTOMATED, SPREAD, MUTATION, SPAWN, TROWEL.")
 public final class CropPlantEvent {
     private final CropContext crop;
     private final CropPlantSource source;
@@ -65,6 +67,7 @@ public final class CropPlantEvent {
     }
 
     @ZenMethod
+    @ZenDoc("Cancels this planting event.")
     public void cancel() {
         this.canceled = true;
     }

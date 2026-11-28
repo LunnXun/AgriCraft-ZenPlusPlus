@@ -2,6 +2,7 @@ package com.infinityraider.agricraft.compat.crafttweaker;
 
 import com.agricraft.agricore.plant.AgriStack;
 import crafttweaker.CraftTweakerAPI;
+import crafttweaker.annotations.ZenDoc;
 import crafttweaker.annotations.ZenRegister;
 import crafttweaker.api.item.IIngredient;
 import java.util.ArrayList;
@@ -12,6 +13,7 @@ import stanhebben.zenscript.annotations.ZenMethod;
 
 @ZenRegister
 @ZenClass("mods.agricraft.SoilBuilder")
+@ZenDoc("Fluent builder for defining or modifying an AgriCraft soil during startup. Must finish with .register().")
 public final class SoilBuilder {
     private final SoilPatch patch;
     private final SoilScriptRegistry registry;
@@ -31,12 +33,29 @@ public final class SoilBuilder {
         }
     }
 
-    @ZenMethod public SoilBuilder name(String value) { if (text(value)) patch.name = value; return this; }
-    @ZenMethod public SoilBuilder enabled(boolean value) { if (open()) patch.enabled = value; return this; }
-    @ZenMethod public SoilBuilder variant(IIngredient ingredient) { return addVariant(new PlantStack(ingredient)); }
-    @ZenMethod public SoilBuilder addVariant(IIngredient ingredient) { return addVariant(new PlantStack(ingredient)); }
-    @ZenMethod public SoilBuilder variant(PlantStack stack) { return addVariant(stack); }
-    @ZenMethod public SoilBuilder addVariant(PlantStack stack) {
+    @ZenMethod
+    @ZenDoc("Sets the display name of this soil.")
+    public SoilBuilder name(String value) { if (text(value)) patch.name = value; return this; }
+
+    @ZenMethod
+    @ZenDoc("Enables or disables this soil definition.")
+    public SoilBuilder enabled(boolean value) { if (open()) patch.enabled = value; return this; }
+
+    @ZenMethod
+    @ZenDoc("Alias of addVariant(ingredient). Adds a block/item variant matching this soil.")
+    public SoilBuilder variant(IIngredient ingredient) { return addVariant(new PlantStack(ingredient)); }
+
+    @ZenMethod
+    @ZenDoc("Adds a block/item or ore-dict variant matching this soil.")
+    public SoilBuilder addVariant(IIngredient ingredient) { return addVariant(new PlantStack(ingredient)); }
+
+    @ZenMethod
+    @ZenDoc("Alias of addVariant(stack). Adds a configured PlantStack variant matching this soil.")
+    public SoilBuilder variant(PlantStack stack) { return addVariant(stack); }
+
+    @ZenMethod
+    @ZenDoc("Adds a configured PlantStack variant matching this soil.")
+    public SoilBuilder addVariant(PlantStack stack) {
         if (open()) conversions.add(() -> {
             AgriStack value = stack.resolve();
             patch.variantOperations.add(values -> values.add(value));
@@ -44,26 +63,34 @@ public final class SoilBuilder {
         return this;
     }
 
-    @ZenMethod public SoilBuilder setVariants(IIngredient... ingredients) {
+    @ZenMethod
+    @ZenDoc("Replaces all soil variants with the given item or ore-dict entries.")
+    public SoilBuilder setVariants(IIngredient... ingredients) {
         clearVariants();
         if (ingredients == null) invalid("Variant array must not be null");
         else Arrays.stream(ingredients).forEach(this::addVariant);
         return this;
     }
 
-    @ZenMethod public SoilBuilder setVariantStacks(PlantStack... stacks) {
+    @ZenMethod
+    @ZenDoc("Replaces all soil variants with the given PlantStack entries.")
+    public SoilBuilder setVariantStacks(PlantStack... stacks) {
         clearVariants();
         if (stacks == null) invalid("Variant array must not be null");
         else Arrays.stream(stacks).forEach(this::addVariant);
         return this;
     }
 
-    @ZenMethod public SoilBuilder clearVariants() {
+    @ZenMethod
+    @ZenDoc("Removes all soil variants.")
+    public SoilBuilder clearVariants() {
         if (open()) conversions.add(() -> patch.variantOperations.add(List::clear));
         return this;
     }
 
-    @ZenMethod public void register() {
+    @ZenMethod
+    @ZenDoc("Finalizes and submits this soil definition or patch.")
+    public void register() {
         if (!open()) return;
         closed = true;
         for (Runnable conversion : conversions) {

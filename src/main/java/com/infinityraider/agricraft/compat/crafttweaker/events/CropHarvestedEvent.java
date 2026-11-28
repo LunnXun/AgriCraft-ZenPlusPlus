@@ -3,6 +3,7 @@ package com.infinityraider.agricraft.compat.crafttweaker.events;
 import com.infinityraider.agricraft.compat.crafttweaker.CraftTweakerAdapters;
 import com.infinityraider.agricraft.compat.crafttweaker.crop.CropContext;
 import com.infinityraider.agricraft.farming.cropstate.CropHarvestSource;
+import crafttweaker.annotations.ZenDoc;
 import crafttweaker.annotations.ZenRegister;
 import crafttweaker.api.item.IItemStack;
 import crafttweaker.api.player.IPlayer;
@@ -15,6 +16,7 @@ import stanhebben.zenscript.annotations.ZenGetter;
 
 @ZenRegister
 @ZenClass("mods.agricraft.events.CropHarvestedEvent")
+@ZenDoc("Event fired after a crop has been harvested.\nProperty 'source' values: HARVEST, AUTOMATED, BREAK, RAKE.")
 public final class CropHarvestedEvent {
     private final CropContext crop;
     private final CropHarvestSource source;

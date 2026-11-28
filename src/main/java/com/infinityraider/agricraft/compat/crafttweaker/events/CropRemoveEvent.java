@@ -5,6 +5,7 @@ import com.infinityraider.agricraft.compat.crafttweaker.crop.CropContext;
 import com.infinityraider.agricraft.compat.crafttweaker.crop.CropModifiers;
 import com.infinityraider.agricraft.farming.cropstate.CropModifierStore;
 import com.infinityraider.agricraft.farming.cropstate.CropRemoveReason;
+import crafttweaker.annotations.ZenDoc;
 import crafttweaker.annotations.ZenRegister;
 import crafttweaker.api.data.IData;
 import crafttweaker.api.player.IPlayer;
@@ -18,6 +19,7 @@ import stanhebben.zenscript.annotations.ZenMethod;
 
 @ZenRegister
 @ZenClass("mods.agricraft.events.CropRemoveEvent")
+@ZenDoc("Event fired when a plant is removed from crop sticks.\nProperty 'reason' values: BREAK, TROWEL, RAKE, SOIL_LOST, OVERTAKE, REPLACED.")
 public final class CropRemoveEvent {
     private final CropContext crop;
     private final CropRemoveReason reason;
@@ -56,6 +58,7 @@ public final class CropRemoveEvent {
     }
 
     @ZenMethod
+    @ZenDoc("Attaches a single NBT tag entry under key to the dropped seed item.")
     public void setSeedDropTag(String key, IData value) {
         if (key == null || key.trim().isEmpty()) {
             throw new IllegalArgumentException("Seed drop tag key must not be empty");
@@ -71,6 +74,7 @@ public final class CropRemoveEvent {
     }
 
     @ZenMethod
+    @ZenDoc("Merges all entries from a map/compound IData into the dropped seed item's NBT.")
     public void setSeedDropData(IData data) {
         if (data == null) {
             throw new IllegalArgumentException("Seed drop data must not be null");

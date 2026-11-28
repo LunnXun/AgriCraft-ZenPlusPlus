@@ -14,6 +14,7 @@ import com.infinityraider.agricraft.farming.cropstate.CropModifierPipeline;
 import com.infinityraider.agricraft.farming.cropstate.CropStageMath;
 import com.infinityraider.agricraft.reference.AgriNBT;
 import com.infinityraider.agricraft.tiles.TileEntityCrop;
+import crafttweaker.annotations.ZenDoc;
 import crafttweaker.annotations.ZenRegister;
 import crafttweaker.api.data.IData;
 import crafttweaker.api.item.IIngredient;
@@ -39,6 +40,7 @@ import stanhebben.zenscript.annotations.ZenMethod;
 
 @ZenRegister
 @ZenClass("mods.agricraft.crop.CropContext")
+@ZenDoc("Runtime view of a crop sticks instance passed to crop event callbacks.\nProvides read-only world/environment/stat properties, stage & render control, persistent data/modifiers/tooltips, and nearby block/player queries.")
 public final class CropContext {
     public static final double MAX_PLAYER_SEARCH_RADIUS = 128.0;
     public static final int MAX_BLOCK_SCAN_VOLUME = 4096;
@@ -178,6 +180,7 @@ public final class CropContext {
     }
 
     @ZenMethod
+    @ZenDoc("Sets the crop's explicit growth stage (clamped to [0, maxStage]) when stage editing is allowed for this event.")
     public void setStage(int stage) {
         if (!allowStageEdit || effectiveSeed == null) return;
         int base = getBaseGrowthStages();
@@ -186,12 +189,14 @@ public final class CropContext {
     }
 
     @ZenMethod
+    @ZenDoc("Overrides the rendered texture frame index (clamped to [0, textureCount - 1]) until cleared.")
     public void setRenderStage(int frame) {
         if (!allowStageEdit || effectiveSeed == null) return;
         state.setRenderStageOverride(Math.max(0, Math.min(frame, getTextureCount() - 1)));
     }
 
     @ZenMethod
+    @ZenDoc("Clears any custom render stage override and restores automatic stage-to-texture mapping.")
     public void clearRenderStage() {
         if (allowStageEdit) state.clearRenderStageOverride();
     }
@@ -339,11 +344,13 @@ public final class CropContext {
     }
 
     @ZenMethod
+    @ZenDoc("Counts blocks matching the ingredient within the relative box [x1..x2, y1..y2, z1..z2] around this crop (max scan volume: 4096).")
     public int countBlocks(IIngredient ingredient, int x1, int y1, int z1, int x2, int y2, int z2) {
         return countBlocks(PlantStack.of(ingredient), x1, y1, z1, x2, y2, z2);
     }
 
     @ZenMethod
+    @ZenDoc("Counts blocks matching the configured PlantStack within the relative box [x1..x2, y1..y2, z1..z2] around this crop (max scan volume: 4096).")
     public int countBlocks(PlantStack stack, int x1, int y1, int z1, int x2, int y2, int z2) {
         if (stack == null) {
             throw new IllegalArgumentException("Block matcher must not be null");
@@ -385,22 +392,26 @@ public final class CropContext {
     }
 
     @ZenMethod
+    @ZenDoc("Returns the nearest living non-spectator real player within radius (capped at 128.0 blocks), or null if none.")
     public CropPlayerView nearestPlayer(double radius) {
         return nearestPlayer(radius, false);
     }
 
     @ZenMethod
+    @ZenDoc("Returns the nearest living non-spectator player within radius (capped at 128.0 blocks), optionally including FakePlayers, or null if none.")
     public CropPlayerView nearestPlayer(double radius, boolean includeFake) {
         List<CropPlayerView> found = findPlayers(radius, includeFake);
         return found.isEmpty() ? null : found.get(0);
     }
 
     @ZenMethod
+    @ZenDoc("Returns all living non-spectator real players within radius (capped at 128.0 blocks), sorted by ascending distance.")
     public CropPlayerView[] nearbyPlayers(double radius) {
         return nearbyPlayers(radius, false);
     }
 
     @ZenMethod
+    @ZenDoc("Returns all living non-spectator players within radius (capped at 128.0 blocks), optionally including FakePlayers, sorted by ascending distance.")
     public CropPlayerView[] nearbyPlayers(double radius, boolean includeFake) {
         List<CropPlayerView> found = findPlayers(radius, includeFake);
         return found.toArray(new CropPlayerView[0]);
