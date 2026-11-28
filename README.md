@@ -1,4 +1,19 @@
-# AgriCraft Zen++
+<div align="center">
+  <img src="src/main/resources/assets/agricraft/textures/logo.png" alt="AgriCraft Zen++ Logo" width="96" />
+  <h1>AgriCraft Zen++</h1>
+  <p>
+    <a href="https://github.com/LunnXun/AgriCraft-ZenPlusPlus/releases/latest">
+      <img src="https://img.shields.io/github/v/release/LunnXun/AgriCraft-ZenPlusPlus" alt="GitHub Release" />
+    </a>
+    <a href="LICENSE">
+      <img src="https://img.shields.io/github/license/LunnXun/AgriCraft-ZenPlusPlus" alt="License" />
+    </a>
+  </p>
+</div>
+
+> [!IMPORTANT]
+> - **VintageFix compatibility**: If VintageFix is installed, turn off `mixin.mod_opts.agricraft` in its configuration (required for this fork as well as upstream Refitbench/AgriCraft).
+> - **Switching from old AgriCraft**: Generally advised to refresh configurations when switching from the old AgriCraft to this **refitted version** (and look out for patch notes, as some versions may require refreshing configurations to see the changes).
 
 This fork is maintained by **Lun_Xun** and is based on [Refitbench/AgriCraft](https://github.com/Refitbench/AgriCraft).
 
@@ -45,11 +60,6 @@ Bundled JSON defaults are generated only if the entire `config/agricraft/json` d
 - Relocated JOML from `org.joml` => `com.infinityraider.org.joml`
 - Code Cleanups
 - Optimizations when suppressing model errors
-
-### Notes:
-- Generally advise to refresh configurations when switching from the old AgriCraft to this **refitted version**!
-  - (And look out for patch notes, some versions may require you to refresh configurations to see the changes)
-- If VintageFix is installed, turn off `mixin.mod_opts.agricraft` in their configuration.
 
 ### Building locally
 
