@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.20.1] - 2026-11-28
+
+### Added
+- ProbeZS / ZenScript IntelliSense metadata support: compile mod classes with `javac -parameters` so runtime bytecode preserves real `MethodParameters` names (replacing `arg0`/`arg1`/...) across all ZenScript methods, setters, and functional interfaces, and add `@ZenDoc` documentation annotations across all 34 `mods.agricraft.*` ZenScript API classes, methods, and event handlers (covering valid modifier ops, ranges, and event `source`/`reason`/`hand` values), guarded by `ProbeZSMetadataTest`.
+- Complete bilingual documentation wiki under `docs/wiki/` (`en_us` and `zh_cn`) covering getting started, plants, soils, mutations, fertilizers, crop events & dynamic modifiers, advanced examples, VintageFix compatibility notes, and a developer guide, plus a milestone roadmap in `TODO.md`.
+
+### Changed
+- Replaced the legacy single-page `docs/zenscript-plants.md` with the structured bilingual wiki under `docs/wiki/` and linked it from `README.md`.
+
 ## [2.20.0] - 2026-11-26
 
 ### Added
