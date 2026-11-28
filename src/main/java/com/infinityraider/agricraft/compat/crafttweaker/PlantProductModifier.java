@@ -2,6 +2,7 @@ package com.infinityraider.agricraft.compat.crafttweaker;
 
 import com.agricraft.agricore.plant.AgriProduct;
 import com.agricraft.agricore.plant.AgriStack;
+import crafttweaker.annotations.ZenDoc;
 import crafttweaker.annotations.ZenRegister;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,6 +15,7 @@ import stanhebben.zenscript.annotations.ZenMethod;
 
 @ZenRegister
 @ZenClass("mods.agricraft.PlantProductModifier")
+@ZenDoc("Sub-builder for editing or removing an existing harvest product on a PlantBuilder. Return to the parent builder with .build().")
 public final class PlantProductModifier {
     private final PlantBuilder builder;
     private String id;
@@ -29,6 +31,7 @@ public final class PlantProductModifier {
     }
 
     @ZenMethod
+    @ZenDoc("Sets or updates the matched product's id (must match [a-z0-9_.-]+).")
     public PlantProductModifier id(String value) {
         if (!canEdit()) return this;
         if (builder.validProductId(value)) {
@@ -39,6 +42,7 @@ public final class PlantProductModifier {
     }
 
     @ZenMethod
+    @ZenDoc("Updates the matched product's drop probability (0.0 to 1.0).")
     public PlantProductModifier setChance(double value) {
         if (!canEdit()) return this;
         if (builder.validChance(value)) {
@@ -48,6 +52,7 @@ public final class PlantProductModifier {
     }
 
     @ZenMethod
+    @ZenDoc("Updates the matched product's drop count range (1 <= min <= max).")
     public PlantProductModifier amount(int min, int max) {
         if (!canEdit()) return this;
         if (min < 1 || max < min) {
@@ -60,6 +65,7 @@ public final class PlantProductModifier {
     }
 
     @ZenMethod
+    @ZenDoc("Updates whether the matched product is required.")
     public PlantProductModifier required(boolean value) {
         if (!canEdit()) return this;
         this.required = value;
@@ -67,6 +73,7 @@ public final class PlantProductModifier {
     }
 
     @ZenMethod
+    @ZenDoc("Marks the matched product for removal. Cannot be combined with other product edits.")
     public PlantProductModifier remove() {
         if (!builder.open()) return this;
         if (remove) {
@@ -82,6 +89,7 @@ public final class PlantProductModifier {
     }
 
     @ZenMethod
+    @ZenDoc("Finishes editing this product and returns the parent PlantBuilder.")
     public PlantBuilder build() {
         return builder;
     }

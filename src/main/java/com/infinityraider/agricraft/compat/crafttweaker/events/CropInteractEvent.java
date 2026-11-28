@@ -2,6 +2,7 @@ package com.infinityraider.agricraft.compat.crafttweaker.events;
 
 import com.infinityraider.agricraft.compat.crafttweaker.CraftTweakerAdapters;
 import com.infinityraider.agricraft.compat.crafttweaker.crop.CropContext;
+import crafttweaker.annotations.ZenDoc;
 import crafttweaker.annotations.ZenRegister;
 import crafttweaker.api.item.IItemStack;
 import crafttweaker.api.player.IPlayer;
@@ -15,6 +16,7 @@ import stanhebben.zenscript.annotations.ZenSetter;
 
 @ZenRegister
 @ZenClass("mods.agricraft.events.CropInteractEvent")
+@ZenDoc("Event fired when a player right-clicks a crop.\nProperty 'hand' values: MAIN_HAND, OFF_HAND.")
 public final class CropInteractEvent {
     private final CropContext crop;
     private final EntityPlayer player;
@@ -56,11 +58,13 @@ public final class CropInteractEvent {
     }
 
     @ZenMethod
+    @ZenDoc("Consumes 'count' items from the player's held stack unless the player is in creative mode.")
     public void consumeHeldItem(int count) {
         consumeHeldItem(count, false);
     }
 
     @ZenMethod
+    @ZenDoc("Consumes 'count' items from the player's held stack, optionally even in creative mode.")
     public void consumeHeldItem(int count, boolean ignoreCreative) {
         if (count < 0) {
             throw new IllegalArgumentException("Consume count must be non-negative: " + count);
@@ -82,6 +86,7 @@ public final class CropInteractEvent {
     }
 
     @ZenMethod
+    @ZenDoc("Cancels default crop right-click handling.")
     public void cancel() {
         this.canceled = true;
     }

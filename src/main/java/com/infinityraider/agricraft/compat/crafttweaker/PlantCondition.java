@@ -2,11 +2,13 @@ package com.infinityraider.agricraft.compat.crafttweaker;
 
 import com.agricraft.agricore.plant.AgriCondition;
 import com.agricraft.agricore.plant.AgriStack;
+import crafttweaker.annotations.ZenDoc;
 import crafttweaker.annotations.ZenRegister;
 import stanhebben.zenscript.annotations.ZenClass;
 
 @ZenRegister
 @ZenClass("mods.agricraft.PlantCondition")
+@ZenDoc("Immutable relative-box block growth condition created via Plants.condition(...).")
 public final class PlantCondition {
     private final PlantStack stack;
     private final int amount;

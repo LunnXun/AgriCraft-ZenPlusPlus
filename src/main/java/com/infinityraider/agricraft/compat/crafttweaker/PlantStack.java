@@ -1,6 +1,7 @@
 package com.infinityraider.agricraft.compat.crafttweaker;
 
 import com.agricraft.agricore.plant.AgriStack;
+import crafttweaker.annotations.ZenDoc;
 import crafttweaker.annotations.ZenRegister;
 import crafttweaker.api.item.IIngredient;
 import crafttweaker.api.item.IItemStack;
@@ -16,6 +17,7 @@ import stanhebben.zenscript.annotations.ZenMethod;
 
 @ZenRegister
 @ZenClass("mods.agricraft.PlantStack")
+@ZenDoc("Configurable static item or ore-dictionary matcher used for seeds, products, conditions, soils, and block counting.")
 public final class PlantStack {
     private final IIngredient ingredient;
     private Boolean ignoreMeta;
@@ -35,18 +37,21 @@ public final class PlantStack {
     }
 
     @ZenMethod
+    @ZenDoc("Sets whether item metadata/damage is ignored when matching.")
     public PlantStack ignoreMeta(boolean value) {
         ignoreMeta = value;
         return this;
     }
 
     @ZenMethod
+    @ZenDoc("Sets whether ore dictionary matching is enabled for this stack.")
     public PlantStack useOreDict(boolean value) {
         useOreDict = value;
         return this;
     }
 
     @ZenMethod
+    @ZenDoc("Sets NBT tag keys to ignore when matching (pass \"*\" to ignore all NBT tags).")
     public PlantStack ignoreTags(String... keys) {
         if (keys == null || Arrays.asList(keys).contains(null)) {
             throw new IllegalArgumentException("Ignored NBT keys must not contain null");

@@ -5,6 +5,7 @@ import com.infinityraider.agricraft.compat.crafttweaker.crop.CropContext;
 import com.infinityraider.agricraft.compat.crafttweaker.crop.CropModifiers;
 import com.infinityraider.agricraft.farming.cropstate.CropHarvestSource;
 import com.infinityraider.agricraft.farming.cropstate.CropModifierStore;
+import crafttweaker.annotations.ZenDoc;
 import crafttweaker.annotations.ZenRegister;
 import crafttweaker.api.item.IItemStack;
 import crafttweaker.api.player.IPlayer;
@@ -20,6 +21,7 @@ import stanhebben.zenscript.annotations.ZenSetter;
 
 @ZenRegister
 @ZenClass("mods.agricraft.events.CropHarvestPrepareEvent")
+@ZenDoc("Event fired before a crop is harvested; can be canceled or customized.\nProperty 'source' values: HARVEST, AUTOMATED, BREAK, RAKE. Use 'modifiers' for temporary harvest modifiers.")
 public final class CropHarvestPrepareEvent {
     private final CropContext crop;
     private final CropHarvestSource source;
@@ -76,6 +78,7 @@ public final class CropHarvestPrepareEvent {
     }
 
     @ZenMethod
+    @ZenDoc("Appends an extra non-empty item stack to the harvest drops.")
     public void addExtraDrop(IItemStack stack) {
         if (stack == null || !(stack.getInternal() instanceof ItemStack)) {
             throw new IllegalArgumentException("Extra drop must be a valid non-empty IItemStack");
@@ -107,6 +110,7 @@ public final class CropHarvestPrepareEvent {
     }
 
     @ZenMethod
+    @ZenDoc("Cancels this harvest event.")
     public void cancel() {
         this.canceled = true;
     }

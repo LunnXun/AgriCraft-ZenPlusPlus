@@ -4,6 +4,15 @@
 // If you wish to use the default helper methods, uncomment the line below
 // apply from: 'gradle/scripts/helpers.gradle'
 
+tasks.withType(JavaCompile).configureEach {
+    if (it.name in ['compileMcLauncherJava', 'compilePatchedMcJava']) {
+        return
+    }
+    if (!options.compilerArgs.contains('-parameters')) {
+        options.compilerArgs << '-parameters'
+    }
+}
+
 tasks.withType(Jar).configureEach {
     from(project.files('LICENSE', 'THIRD_PARTY_NOTICES')) {
         into 'META-INF'
