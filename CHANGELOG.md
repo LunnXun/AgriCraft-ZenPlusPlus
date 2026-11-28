@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.20.1] - 2026-11-28
+
+### Added
+- ProbeZS / ZenScript IntelliSense metadata support: compile mod classes with `javac -parameters` so runtime bytecode preserves real `MethodParameters` names (replacing `arg0`/`arg1`/...) across all ZenScript methods, setters, and functional interfaces, and add `@ZenDoc` documentation annotations across all 34 `mods.agricraft.*` ZenScript API classes, methods, and event handlers (covering valid modifier ops, ranges, and event `source`/`reason`/`hand` values), guarded by `ProbeZSMetadataTest`.
+
 ## [2.20.0] - 2026-11-26
 
 ### Added
