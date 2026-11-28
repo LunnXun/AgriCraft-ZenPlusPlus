@@ -12,12 +12,16 @@
 
 *如果你已经安装了本模组并且成功启动游戏，可以跳过以下安装说明：*
 
-- **安装方式**：使用本分支发布的 `agricraft-<version>.jar`（如 `agricraft-2.19.1.jar`）直接**替换**原有的 AgriCraft 模组文件。`InfinityLib`、`AgriCore` 与 `AgriPlants` 已内置打包，**无需**单独下载 `InfinityLib`。
+- **安装方式**：使用本分支发布的 `agricraft-<version>.jar`（如 `agricraft-2.20.0.jar`）直接**替换**原有的 AgriCraft 模组文件。`InfinityLib`、`AgriCore` 与 `AgriPlants` 已内置打包，**无需**单独下载 `InfinityLib`。
 - **Minecraft 版本**：`1.12.2`（支持标准 Forge Java 8，或兼容的 Cleanroom 环境）。
 - **强制依赖**：[CraftTweaker](https://www.curseforge.com/minecraft/mc-mods/crafttweaker/files/8051578)，推荐最低可用版本为 `1.12-4.1.20.711`（本模组基于该版本进行开发和测试）。
 - **强烈推荐的辅助模组**：
   - [ProbeZS](https://github.com/friendlyhj/ProbeZS)：用于在启动游戏后导出 `.dzs` 类型声明文件，配合 VS Code 的 **ZenScript IntelliSense** 插件即可获得 `mods.agricraft.*` 所有类和方法的自动补全与参数提示！
   - [Resource Loader](https://www.curseforge.com/minecraft/mc-mods/resource-loader)：用于方便地加载自定义作物与种子的贴图材质（`resources/<namespace>/textures/...`）。
+
+> [!IMPORTANT]
+> **VintageFix 兼容性必读**：
+> 如果整合包中安装了 [VintageFix](https://www.curseforge.com/minecraft/mc-mods/vintagefix)，**请务必在其配置文件中关闭 `mixin.mod_opts.agricraft`**（继承自上游 Refitbench/AgriCraft 的要求），否则可能导致游戏崩溃。
 
 > [!WARNING]
 > **联机与服务端同步须知**：

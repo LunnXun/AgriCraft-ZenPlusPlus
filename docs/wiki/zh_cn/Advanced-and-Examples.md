@@ -266,3 +266,7 @@ Mutations.modify("minecraft:pumpkin_mutation")
 | `Only static IItemStack and IOreDictEntry inputs are supported` | 传入了 `null`、带有 `.reuse()` 等 Transformer 的物品，或 `<itemA> \| <itemB>` 组合 Ingredient。 | 改用单一静态 `<mod:item:meta>` 或 `<ore:dictName>`。 |
 | `Invalid condition amount or range` | `.condition(...)` 中的 `amount < 1`，或者 `amount` 大于坐标范围 `(maxX-minX+1)*(maxY-minY+1)*(maxZ-minZ+1)` 的总方块格数。 | 确保 `amount` 不超过设定立方体区域内的总格数。 |
 | `Discarded AgriCraft ZenScript operations from failed loader ...` | 当前 CraftTweaker 加载器中有其他脚本报了语法或运行时 Error，触发了整批事务回滚。 | 先修复 `crafttweaker.log` 中的 `ERROR` 级别脚本错误。 |
+
+### 其他常见兼容性问题
+
+- **安装了 VintageFix 导致启动或运行崩溃**：如果整合包中安装了 [VintageFix](https://www.curseforge.com/minecraft/mc-mods/vintagefix)，请在其配置文件中关闭 `mixin.mod_opts.agricraft`（与上游 Refitbench/AgriCraft 要求一致）。

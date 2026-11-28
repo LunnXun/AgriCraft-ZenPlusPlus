@@ -266,3 +266,7 @@ If a script definition does not appear in-game, open `crafttweaker.log` and sear
 | `Only static IItemStack and IOreDictEntry inputs are supported` | Passed `null`, an ingredient with transformers (`.reuse()`), or a compound OR ingredient (`<itemA> \| <itemB>`). | Pass a single static `<mod:item:meta>` or `<ore:dictName>`. |
 | `Invalid condition amount or range` | In `.condition(...)`, `amount < 1` or `amount` exceeds the total number of blocks inside `(maxX-minX+1)*(maxY-minY+1)*(maxZ-minZ+1)`. | Ensure `amount` is between `1` and the volume of the coordinate box. |
 | `Discarded AgriCraft ZenScript operations from failed loader ...` | Another script in the same CraftTweaker loader logged a compile or runtime `ERROR`, triggering an atomic transaction rollback. | Fix the script errors reported as `ERROR` in `crafttweaker.log`. |
+
+### Other Common Compatibility Issues
+
+- **Game crashes when VintageFix is installed**: If [VintageFix](https://www.curseforge.com/minecraft/mc-mods/vintagefix) is present in your modpack, disable `mixin.mod_opts.agricraft` in its configuration (same requirement as upstream Refitbench/AgriCraft).

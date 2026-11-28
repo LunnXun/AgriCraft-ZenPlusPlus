@@ -20,4 +20,10 @@ build
 # other
 eclipse
 run
+logs
 /Reference
+
+# vscode / os
+.vscode
+.DS_Store
+Thumbs.db

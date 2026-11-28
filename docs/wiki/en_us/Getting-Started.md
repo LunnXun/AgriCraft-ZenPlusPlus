@@ -12,12 +12,16 @@ We strongly recommend using [Visual Studio Code](https://code.visualstudio.com/)
 
 *If you have already installed the mod and launched the game successfully, you can skip the installation notes below:*
 
-- **Installation**: Use the `agricraft-<version>.jar` release from this fork (e.g., `agricraft-2.19.1.jar`) to **replace** the original AgriCraft JAR. `InfinityLib`, `AgriCore`, and `AgriPlants` are all bundled inside—**do not** download `InfinityLib` separately.
+- **Installation**: Use the `agricraft-<version>.jar` release from this fork (e.g., `agricraft-2.20.0.jar`) to **replace** the original AgriCraft JAR. `InfinityLib`, `AgriCore`, and `AgriPlants` are all bundled inside—**do not** download `InfinityLib` separately.
 - **Minecraft Version**: `1.12.2` (supports standard Forge on Java 8, or a compatible Cleanroom environment).
 - **Required Dependency**: [CraftTweaker](https://www.curseforge.com/minecraft/mc-mods/crafttweaker/files/8051578), minimum recommended version `1.12-4.1.20.711` (used for development and automated tests).
 - **Highly Recommended Companion Mods**:
   - [ProbeZS](https://github.com/friendlyhj/ProbeZS): Dumps `.dzs` declaration files on startup so that **ZenScript IntelliSense** in VS Code provides full autocompletion and parameter hints for `mods.agricraft.*`!
   - [Resource Loader](https://www.curseforge.com/minecraft/mc-mods/resource-loader): Allows loading custom seed and crop textures directly from `resources/<namespace>/textures/...`.
+
+> [!IMPORTANT]
+> **VintageFix Compatibility**:
+> If [VintageFix](https://www.curseforge.com/minecraft/mc-mods/vintagefix) is installed, **disable `mixin.mod_opts.agricraft`** in its configuration (inherited from upstream Refitbench/AgriCraft), otherwise the game may crash.
 
 > [!WARNING]
 > **Multiplayer & Dedicated Server Notice**:
