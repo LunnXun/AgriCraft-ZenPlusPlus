@@ -36,9 +36,11 @@ Refitbench is a suborganization of [CleanroomMC](https://cleanroommc.com) that c
 - Install the `agricraft-<version>.jar` from this repository's GitHub Releases in place of the original AgriCraft JAR. InfinityLib is bundled.
 - Install the same mod version, scripts, and custom texture resources on the client and server.
 
-### ZenScript API
+### ZenScript API & Wiki
 
-The base scripting reference is in [docs/zenscript-plants.md](docs/zenscript-plants.md). `Plants`, `Soils`, and `Mutations` provide `create(id)` and `modify(id)`; `Fertilizers` provides `create(id)` with preset growth behavior; `Crops` (and `PlantBuilder`) provide startup-registered runtime crop event callbacks (`onPlant`, `onInteract`, `onFertilize`, `onGrowthCheck`, `onGrown`, `onHarvestPrepare`, `onHarvested`, `onRemove`) with per-crop `customData`, named modifiers, dynamic growth stages & texture mapping, and synced tooltips. Every builder must finish with `.register()`.
+Full bilingual documentation (getting started, complete API reference, crop events, dynamic growth stages, examples, and developer guide) is available on the **[GitHub Wiki](https://github.com/LunnXun/AgriCraft-ZenPlusPlus/wiki)** ([简体中文](https://github.com/LunnXun/AgriCraft-ZenPlusPlus/wiki/ZH-Home) | [English](https://github.com/LunnXun/AgriCraft-ZenPlusPlus/wiki/EN-Home)).
+
+`Plants`, `Soils`, and `Mutations` provide `create(id)` and `modify(id)`; `Fertilizers` provides `create(id)` with preset growth behavior; `Crops` (and `PlantBuilder`) provide startup-registered runtime crop event callbacks (`onPlant`, `onInteract`, `onFertilize`, `onGrowthCheck`, `onGrown`, `onHarvestPrepare`, `onHarvested`, `onRemove`) with per-crop `customData`, named modifiers, dynamic growth stages & texture mapping, and synced tooltips. Every builder must finish with `.register()`.
 
 These APIs configure definitions and event handlers during startup on top of JSON. They do not support runtime script reloading, and do not add dedicated scripting APIs for irrigation, machines, or other runtime systems.
 
